@@ -2,11 +2,17 @@
 // To add a new kind of label, add an entry here. The editor and the game pick it up
 // automatically.
 //
+// Answers are single keypresses, 1 to 9 (0 goes back to the menu), so every label
+// must be satisfiable by at least one digit from 1 to 9.
+//
 //   name   - shown in the level editor
-//   param  - optional. If present, the label uses a number (e.g. MORE THAN 5).
-//            min/max are the allowed limits; default is the starting range in the editor.
+//   param  - optional. If present, the label uses a number picked from a range
+//            (e.g. MORE THAN 5, or 123 TENS). min/max are the allowed limits;
+//            default is the starting range in the editor.
+//   valid  - optional. Rejects param values that can't be answered (e.g. 105 TENS,
+//            because the answer would be 0).
 //   label  - text shown above the monster
-//   check  - returns true if the typed number n satisfies the label
+//   check  - returns true if the typed digit n satisfies the label
 const RULE_TYPES = {
   odd: {
     name: "Odd",
@@ -20,44 +26,80 @@ const RULE_TYPES = {
   },
   moreThan: {
     name: "More than",
-    param: { min: 0, max: 99, default: [1, 9] },
+    param: { min: 1, max: 8, default: [1, 8] },
     label: (p) => `MORE THAN ${p}`,
     check: (n, p) => n > p,
   },
   lessThan: {
     name: "Less than",
-    param: { min: 1, max: 100, default: [2, 10] },
+    param: { min: 2, max: 10, default: [2, 10] },
     label: (p) => `LESS THAN ${p}`,
     check: (n, p) => n < p,
   },
-  tensPlace: {
-    name: "Digit in tens place",
-    param: { min: 1, max: 9, default: [1, 9] },
-    label: (p) => `${p} IN TENS`,
-    check: (n, p) => Math.floor(n / 10) % 10 === p,
-  },
-  onesPlace: {
-    name: "Digit in ones place",
-    param: { min: 0, max: 9, default: [0, 9] },
-    label: (p) => `${p} IN ONES`,
-    check: (n, p) => n % 10 === p,
-  },
   multipleOf: {
     name: "Multiple of",
-    param: { min: 2, max: 12, default: [2, 5] },
+    param: { min: 2, max: 9, default: [2, 5] },
     label: (p) => `MULTIPLE OF ${p}`,
-    check: (n, p) => n > 0 && n % p === 0,
+    check: (n, p) => n % p === 0,
+  },
+  // Place value: the label shows a number, and the answer is its digit in that place
+  // (123 TENS -> 2, 123 HUNDREDS -> 3, 123 ONES -> 3).
+  onesPlace: {
+    name: "Ones digit",
+    param: { min: 10, max: 9999, default: [10, 999] },
+    valid: (p) => placeDigit(p, 1) !== 0,
+    label: (p) => `${p} ONES`,
+    check: (n, p) => n === placeDigit(p, 1),
+  },
+  tensPlace: {
+    name: "Tens digit",
+    param: { min: 10, max: 9999, default: [10, 999] },
+    valid: (p) => placeDigit(p, 10) !== 0,
+    label: (p) => `${p} TENS`,
+    check: (n, p) => n === placeDigit(p, 10),
+  },
+  hundredsPlace: {
+    name: "Hundreds digit",
+    param: { min: 100, max: 9999, default: [100, 999] },
+    valid: (p) => placeDigit(p, 100) !== 0,
+    label: (p) => `${p} HUNDREDS`,
+    check: (n, p) => n === placeDigit(p, 100),
   },
 };
+
+// Digit of num in a place: place 1 = ones, 10 = tens, 100 = hundreds.
+function placeDigit(num, place) {
+  return Math.floor(num / place) % 10;
+}
 
 function randInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
+function isUsableParam(def, p) {
+  return !def.valid || def.valid(p);
+}
+
+// True if at least one number in min..max can be used for this rule.
+function hasUsableParam(def, min, max) {
+  for (let p = min; p <= max; p++) if (isUsableParam(def, p)) return true;
+  return false;
+}
+
+// Pick a random usable number in min..max (callers check hasUsableParam first).
+function pickParam(def, min, max) {
+  for (let i = 0; i < 40; i++) {
+    const p = randInt(min, max);
+    if (isUsableParam(def, p)) return p;
+  }
+  for (let p = min; p <= max; p++) if (isUsableParam(def, p)) return p; // rare: sparse range
+  return min;
+}
+
 // Turn a level's rule config ({type, min, max}) into a concrete label ({type, p, text}).
 function makeLabel(rule) {
   const def = RULE_TYPES[rule.type];
-  const p = def.param ? randInt(rule.min, rule.max) : null;
+  const p = def.param ? pickParam(def, rule.min, rule.max) : null;
   return { type: rule.type, p, text: def.label(p) };
 }
 

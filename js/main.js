@@ -14,9 +14,16 @@ const screens = {
   edit: document.getElementById("edit-screen"),
 };
 
+// Time of the last number press or screen change; the tutorial starts when this is old enough.
+let lastActivity = performance.now();
+function noteActivity() {
+  lastActivity = performance.now();
+}
+
 function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   window.scrollTo(0, 0);
+  noteActivity();
 }
 
 // ---------- Main menu ----------
@@ -62,23 +69,30 @@ function renderMenu() {
 // ---------- Game ----------
 
 const gameArea = document.getElementById("game-area");
-const answerForm = document.getElementById("answer-form");
 const answerInput = document.getElementById("answer");
 const overlay = document.getElementById("end-overlay");
+const quitOverlay = document.getElementById("quit-overlay");
 const levelNameEl = document.getElementById("game-level-name");
 let currentLevel = null;
+let overlayShownAt = 0;
+const END_KEY_DELAY_MS = 800;
+let quitShownAt = 0;
+const QUIT_KEY_DELAY_MS = 400; // stops a double-tap of 0 from quitting before the prompt is read
 
 const game = new Game({
   area: gameArea,
   monstersEl: document.getElementById("monsters"),
+  shotsEl: document.getElementById("shots"),
   heartsEl: document.getElementById("hearts"),
   remainingEl: document.getElementById("remaining"),
   input: answerInput,
-  onEnd(won) {
+  onEnd(won, score) {
     document.getElementById("end-message").textContent = won ? "You win!" : "Oh no!";
     document.getElementById("end-sub").textContent = won
       ? "All the monsters are gone."
       : "The monsters got you. Try again?";
+    document.getElementById("end-score").textContent = score;
+    overlayShownAt = performance.now();
     overlay.hidden = false;
     document.getElementById("retry-btn").focus();
   },
@@ -90,6 +104,7 @@ function playLevel(level) {
   currentLevel = level;
   levelNameEl.textContent = level.name;
   overlay.hidden = true;
+  quitOverlay.hidden = true;
   show("game");
   game.start(level);
   answerInput.focus();
@@ -100,10 +115,75 @@ startBtn.addEventListener("click", () => {
   if (level) playLevel(level);
 });
 
-answerForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  game.submit(answerInput.value);
+function goToMenu() {
+  game.stop();
+  quitOverlay.hidden = true;
+  show("menu");
+}
+
+// The 0 key asks before leaving a level, and freezes the level while it asks.
+function openQuitPrompt() {
+  game.pause();
+  quitOverlay.hidden = false;
+  quitShownAt = performance.now();
+  document.getElementById("keep-btn").focus();
+}
+
+function closeQuitPrompt() {
+  quitOverlay.hidden = true;
+  game.resume();
+  answerInput.focus();
+}
+
+// Keyboard: in the game every digit key is an answer (0 = ask to quit the level, then
+// 0 = quit / 1 = keep playing; on the score screen 1 = play again, 0 = menu);
+// on the menu, 1-9 pick levels 1-9 and 0 picks level 10. Enter starts the picked level.
+function handleDigit(digit) {
+  noteActivity();
+  if (tutorial.active) { // the tutorial normally catches keys first; this covers on-screen keyboards
+    tutorial.dismiss(true);
+    return;
+  }
+  if (!screens.game.hidden) {
+    if (!quitOverlay.hidden) {
+      // Quit prompt: 0 = quit, 1 = keep playing. Other numbers are ignored.
+      if (digit === 1) closeQuitPrompt();
+      else if (digit === 0 && performance.now() - quitShownAt > QUIT_KEY_DELAY_MS) goToMenu();
+    } else if (overlay.hidden) {
+      if (digit === 0) openQuitPrompt();
+      else game.answer(digit);
+    } else if (performance.now() - overlayShownAt > END_KEY_DELAY_MS) {
+      // Score screen: 1 = play again, 0 = menu. The short delay stops a last answer
+      // that's still being pressed from skipping past the score.
+      if (digit === 1) playLevel(currentLevel);
+      else if (digit === 0) goToMenu();
+    }
+  } else if (!screens.menu.hidden) {
+    const level = LevelStore.all()[digit === 0 ? 9 : digit - 1];
+    if (level) {
+      selectedId = level.id;
+      renderMenu();
+    }
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (screens.game.hidden && screens.menu.hidden) return; // editor screens need normal typing
+  if (/^[0-9]$/.test(e.key)) {
+    e.preventDefault(); // keep the digit out of the answer box; handled here instead
+    if (!e.repeat) handleDigit(Number(e.key));
+  } else if (e.key === "Enter" && !screens.menu.hidden && !(e.target.closest && e.target.closest("button"))) {
+    startBtn.click();
+  }
+});
+
+// On-screen keyboards often don't report digit keys through keydown, so also read the
+// answer box: the last character typed is the answer.
+answerInput.addEventListener("input", () => {
+  const digit = answerInput.value.slice(-1);
   answerInput.value = "";
+  if (/^[0-9]$/.test(digit)) handleDigit(Number(digit));
 });
 
 // Clicking anywhere in the play area puts the cursor back in the answer box.
@@ -111,12 +191,45 @@ gameArea.addEventListener("click", () => {
   if (overlay.hidden) answerInput.focus();
 });
 
-document.getElementById("quit-btn").addEventListener("click", () => {
-  game.stop();
-  show("menu");
-});
+document.getElementById("quit-btn").addEventListener("click", goToMenu);
 document.getElementById("retry-btn").addEventListener("click", () => playLevel(currentLevel));
+document.getElementById("keep-btn").addEventListener("click", closeQuitPrompt);
+document.getElementById("quit-confirm-btn").addEventListener("click", goToMenu);
 document.getElementById("menu-btn").addEventListener("click", () => show("menu"));
+
+// ---------- Tutorial ----------
+
+const TUTORIAL_IDLE_MS = 30000; // no number presses for this long starts the tutorial
+let gamePausedByTutorial = false;
+
+const tutorial = new Tutorial({
+  root: document.getElementById("tutorial"),
+  onExit(wasNumber) {
+    noteActivity();
+    if (wasNumber) {
+      // A number press always lands on the main menu.
+      if (!screens.menu.hidden) return;
+      goToMenu();
+    } else if (gamePausedByTutorial) {
+      game.resume(); // any other key: carry on with the level
+    }
+    gamePausedByTutorial = false;
+  },
+});
+
+// Check once a second. It can start on the main menu, or during a level (which it pauses),
+// but not on the score screen or in the level editor.
+setInterval(() => {
+  if (tutorial.active || performance.now() - lastActivity < TUTORIAL_IDLE_MS) return;
+  const onMenu = !screens.menu.hidden;
+  const inLevel = !screens.game.hidden && overlay.hidden && game.running;
+  if (!onMenu && !inLevel) return;
+  if (inLevel) {
+    game.pause();
+    gamePausedByTutorial = true;
+  }
+  tutorial.start();
+}, 1000);
 
 // ---------- Editor ----------
 

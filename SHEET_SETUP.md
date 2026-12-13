@@ -19,7 +19,7 @@ saves edits made in the in-game level editor back to the sheet.
 
    - `id` can stay blank; the game fills it in the next time it saves.
    - `rules` is a list separated by `;`. Names come from `js/rules.js`: `odd`, `even`, `moreThan`,
-     `lessThan`, `tensPlace`, `onesPlace`, `multipleOf`. Rules that take a number add `:from-to`.
+     `lessThan`, `multipleOf`, `onesPlace`, `tensPlace`, `hundredsPlace`. Rules that take a number add `:from-to`.
    - Bad values are corrected automatically (clamped to allowed ranges); rows that can't be used are skipped.
    - Row order = level order in the menu.
 

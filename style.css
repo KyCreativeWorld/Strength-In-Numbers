@@ -240,21 +240,23 @@ input:focus-visible { outline: var(--px) dashed var(--accent); outline-offset: 6
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(20, 18, 31, 0.95);
+  background: var(--bg);
   z-index: 1;
   cursor: default;
 }
 .overlay h2 { font-size: 2rem; color: var(--accent); margin: 0 0 1rem; text-shadow: 4px 4px 0 var(--action-dark); }
-.overlay p { font-size: 0.7rem; margin: 0 0 2rem; }
+.overlay p { font-size: 0.7rem; margin: 0 0 1.5rem; }
+.overlay .end-score-label { margin: 0 0 0.5rem; color: var(--muted); }
+.overlay .end-score { font-size: 2.5rem; color: #fff; margin: 0 0 2rem; }
+.key { color: var(--accent); margin-right: 0.5rem; }
 .overlay-buttons { display: flex; gap: 1rem; }
 
-.answer-form { margin-top: 1.75rem; }
+.answer-box { margin-top: 1.75rem; }
 .answer-hint { display: block; font-size: 0.6rem; color: var(--muted); margin-bottom: 1rem; }
-.answer-row { display: flex; justify-content: center; align-items: center; gap: 1rem; }
 .answer {
   font: inherit;
   font-size: 1.5rem;
-  width: 7ch;
+  width: 3.5ch;
   padding: 0.6rem;
   text-align: center;
   color: var(--accent);
@@ -340,3 +342,96 @@ input:focus-visible { outline: var(--px) dashed var(--accent); outline-offset: 6
 .sync-status[data-kind="error"] { color: #ff8fa3; }
 .sync-status[data-kind="busy"] { color: var(--accent); }
 .sync-status[data-kind="ok"] { color: var(--good); }
+
+/* ---------- Tutorial ---------- */
+.tutorial {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  background: var(--bg);
+  overflow: auto;
+}
+.tut-title { margin: 0 0 1rem; font-size: 1.25rem; color: var(--accent); }
+.tut-caption { margin: 0; min-height: 1.6em; font-size: 0.8rem; }
+.tut-hint { margin: 2rem 0 0; font-size: 0.7rem; color: var(--muted); animation: blink 1.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.tut-stage {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2rem;
+  width: min(820px, 96vw);
+  margin-top: 4.5rem; /* room for the hand to come in from above */
+}
+.tut-arena {
+  flex: 1 1 360px;
+  max-width: 560px;
+  height: 300px;
+  min-height: 0;
+  margin: 0;
+  cursor: default;
+}
+
+.tut-pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 8px; padding: var(--px); }
+.tut-key {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  background: var(--panel);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--line),
+    0 var(--px) 0 0 var(--line),
+    calc(var(--px) * -1) 0 0 0 var(--line),
+    var(--px) 0 0 0 var(--line);
+}
+.tut-key[data-key="0"] { grid-column: 2; }
+.tut-key.glow {
+  color: var(--bg);
+  background: var(--accent);
+  animation: key-glow 0.9s steps(2) infinite;
+}
+@keyframes key-glow {
+  0%   { box-shadow: 0 -4px 0 0 #fff, 0 4px 0 0 #fff, -4px 0 0 0 #fff, 4px 0 0 0 #fff; }
+  50%  { box-shadow: 0 -8px 0 0 var(--accent), 0 8px 0 0 var(--accent), -8px 0 0 0 var(--accent), 8px 0 0 0 var(--accent); background: #fff0bf; }
+}
+.tut-key.pressed { color: var(--bg); background: var(--good); transform: translateY(4px); }
+
+.tut-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+  transition-property: left, top, opacity;
+  transition-timing-function: ease-in-out;
+}
+.tut-hand svg { transform: scaleY(-1); } /* finger points down */
+
+/* ---------- Flying numbers ---------- */
+.shot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 3px 3px 0 var(--action-dark), -2px 0 0 var(--bg), 2px 0 0 var(--bg), 0 -2px 0 var(--bg);
+  pointer-events: none;
+  animation: shot-in 0.12s steps(2);
+}
+.shot.miss { color: var(--action); animation: shot-miss 0.8s steps(8) forwards; }
+@keyframes shot-in { from { transform: translate(-50%, -50%) scale(0.4); } }
+@keyframes shot-miss {
+  to { transform: translate(-50%, calc(-50% - 40px)); opacity: 0; }
+}

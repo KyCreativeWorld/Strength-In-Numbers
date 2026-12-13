@@ -33,7 +33,7 @@ const DEFAULT_LEVELS = [
     lives: 3, monsterCount: 8, travelTime: 16, spawnInterval: 4,
     labelsMin: 1, labelsMax: 1,
     rules: [
-      { type: "moreThan", min: 1, max: 9 },
+      { type: "moreThan", min: 1, max: 8 },
       { type: "lessThan", min: 2, max: 10 },
     ],
   },
@@ -42,8 +42,9 @@ const DEFAULT_LEVELS = [
     lives: 3, monsterCount: 8, travelTime: 18, spawnInterval: 4,
     labelsMin: 1, labelsMax: 1,
     rules: [
-      { type: "tensPlace", min: 1, max: 9 },
-      { type: "onesPlace", min: 0, max: 9 },
+      { type: "onesPlace", min: 10, max: 99 },
+      { type: "tensPlace", min: 10, max: 999 },
+      { type: "hundredsPlace", min: 100, max: 999 },
     ],
   },
   {
@@ -52,9 +53,9 @@ const DEFAULT_LEVELS = [
     labelsMin: 1, labelsMax: 3,
     rules: [
       { type: "odd" }, { type: "even" },
-      { type: "moreThan", min: 1, max: 9 },
+      { type: "moreThan", min: 1, max: 8 },
       { type: "lessThan", min: 2, max: 10 },
-      { type: "tensPlace", min: 1, max: 9 },
+      { type: "tensPlace", min: 10, max: 999 },
     ],
   },
 ];
@@ -89,7 +90,16 @@ function normalizeLevel(raw) {
     const { min: lo, max: hi, default: [d0, d1] } = def.param;
     let min = Math.round(clampNum(r.min, lo, hi, d0));
     let max = Math.round(clampNum(r.max, lo, hi, d1));
+    // A range entirely outside what the label now allows (e.g. saved before the rule
+    // changed) would collapse to one number, so start over from the default range.
+    const given = [Number(r.min), Number(r.max)];
+    if (given.every(Number.isFinite) && (Math.max(...given) < lo || Math.min(...given) > hi)) {
+      [min, max] = [d0, d1];
+    }
     if (min > max) [min, max] = [max, min];
+    if (!hasUsableParam(def, min, max)) {
+      throw new Error(`"${def.name}" has no usable numbers between ${min} and ${max}.`);
+    }
     rules.push({ type: r.type, min, max });
   }
   if (!rules.length) throw new Error(`Level "${name}" needs at least one label type.`);

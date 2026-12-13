@@ -4,12 +4,19 @@
 const CONTACT_DISTANCE = 44; // px from the center at which a monster reaches the player
 const SPAWN_INSET = 34;      // px from the side/bottom edge where monsters appear
 const SPAWN_INSET_TOP = 76;  // px from the top edge (more room for the labels)
+const POINTS_MAX = 100;      // points for defeating a monster right as it appears
+const POINTS_MIN = 10;       // points for defeating it just before it reaches the player
 const LABEL_MARGIN = 6;      // px labels keep from the left/right edges
+const SHOT_HEAD_OFFSET = 48; // px above the player's center where a typed number appears
+const SHOT_HOLD = 0.12;      // seconds a number hovers over the player's head before it flies
+const SHOT_MIN_FLIGHT = 0.22; // seconds; flight time grows with distance up to the max
+const SHOT_MAX_FLIGHT = 0.52;
 
 class Game {
-  constructor({ area, monstersEl, heartsEl, remainingEl, input, onEnd }) {
+  constructor({ area, monstersEl, shotsEl, heartsEl, remainingEl, input, onEnd }) {
     this.area = area;
     this.monstersEl = monstersEl;
+    this.shotsEl = shotsEl;
     this.heartsEl = heartsEl;
     this.remainingEl = remainingEl;
     this.input = input;
@@ -25,9 +32,12 @@ class Game {
     this.lives = level.lives;
     this.spawned = 0;
     this.resolved = 0; // monsters defeated or that reached the player
+    this.score = 0;
     this.monsters = [];
+    this.shots = []; // numbers in flight
     this.spawnTimer = 0.5;
     this.monstersEl.innerHTML = "";
+    this.shotsEl.innerHTML = "";
     this.input.value = "";
     this.updateHud();
     this.running = true;
@@ -37,7 +47,23 @@ class Game {
 
   stop() {
     this.running = false;
+    this.paused = false;
     cancelAnimationFrame(this.raf);
+  }
+
+  // Freeze a level in progress (monsters stop moving and spawning) until resume().
+  pause() {
+    if (!this.running) return;
+    this.stop();
+    this.paused = true;
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.running = true;
+    this.last = performance.now(); // don't count the paused time
+    this.raf = requestAnimationFrame(this.tick);
   }
 
   tick(now) {
@@ -60,6 +86,8 @@ class Game {
       m.t = Math.min(1, m.t + dt / this.level.travelTime);
       const x = (m.sx + (0.5 - m.sx) * m.t) * w;
       const y = (m.sy + (0.5 - m.sy) * m.t) * h;
+      m.x = x;
+      m.y = y;
       m.el.style.left = `${x}px`;
       m.el.style.top = `${y}px`;
 
@@ -73,11 +101,62 @@ class Game {
       }
     }
 
-    if (this.resolved >= this.level.monsterCount) {
+    this.moveShots(dt);
+
+    // Win once every monster is resolved and the last numbers have landed.
+    if (this.resolved >= this.level.monsterCount && !this.shots.length) {
       this.end(true);
       return;
     }
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  // Fly each number toward its monster (following it if it is still moving).
+  moveShots(dt) {
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i];
+      s.elapsed += dt;
+      const p = Math.min(1, Math.max(0, (s.elapsed - SHOT_HOLD) / s.flight));
+      s.el.style.left = `${s.sx + (s.m.x - s.sx) * p}px`;
+      s.el.style.top = `${s.sy + (s.m.y - s.sy) * p}px`;
+      if (p >= 1) {
+        this.shots.splice(i, 1);
+        this.landShot(s);
+      }
+    }
+  }
+
+  // The hit shows when the number arrives: a flash, or the monster popping if it was defeated.
+  landShot(s) {
+    s.el.remove();
+    if (s.defeated) this.removeLater(s.m, "pop");
+    else this.flash(s.m.el, "zap");
+  }
+
+  makeShotEl(n, cls = "") {
+    const el = document.createElement("div");
+    el.className = `shot ${cls}`.trim();
+    el.textContent = n;
+    el.style.left = `${this.area.clientWidth / 2}px`;
+    el.style.top = `${this.area.clientHeight / 2 - SHOT_HEAD_OFFSET}px`;
+    this.shotsEl.appendChild(el);
+    return el;
+  }
+
+  // A number that hits a monster: appears over the player's head, then flies at it.
+  fireShot(n, m, defeated) {
+    const el = this.makeShotEl(n);
+    const sx = this.area.clientWidth / 2;
+    const sy = this.area.clientHeight / 2 - SHOT_HEAD_OFFSET;
+    const dist = Math.hypot(m.x - sx, m.y - sy);
+    const flight = Math.min(SHOT_MAX_FLIGHT, Math.max(SHOT_MIN_FLIGHT, dist / 1000));
+    this.shots.push({ el, m, defeated, sx, sy, flight, elapsed: 0 });
+  }
+
+  // A number that hits nothing: appears over the head, rises, and fades out in red.
+  missShot(n) {
+    const el = this.makeShotEl(n, "miss");
+    setTimeout(() => el.remove(), 800);
   }
 
   spawn() {
@@ -107,7 +186,7 @@ class Game {
     el.append(labelsEl, makeMonsterSprite());
     this.monstersEl.appendChild(el);
 
-    const m = { el, labelsEl, labels, sx, sy, t: 0, dead: false };
+    const m = { el, labelsEl, labels, sx, sy, x: sx * w, y: sy * h, t: 0, dead: false };
     this.renderLabels(m);
     this.monsters.push(m);
   }
@@ -123,36 +202,31 @@ class Game {
     m.labelsWidth = m.labelsEl.offsetWidth;
   }
 
-  // Check a typed answer against the leftmost label of every monster on screen.
+  // Check an answer (one digit, 1-9) against the leftmost label of every monster on screen.
   // Every monster it satisfies loses that label, so one answer can hit several monsters.
-  submit(text) {
+  answer(n) {
     if (!this.running) return;
-    const value = text.trim();
-    if (!/^\d+$/.test(value)) {
-      this.flash(this.input, "miss");
-      return;
-    }
-    const n = parseInt(value, 10);
     let hits = 0;
     for (const m of this.monsters) {
       if (m.dead || !checkLabel(m.labels[0], n)) continue;
       hits++;
       m.labels.shift();
-      if (m.labels.length) {
-        this.renderLabels(m);
-        this.flash(m.el, "zap");
-      } else {
-        this.defeat(m);
-      }
+      const defeated = !m.labels.length;
+      if (defeated) this.defeat(m);
+      else this.renderLabels(m); // a defeated monster keeps its last label until the number lands
+      this.fireShot(n, m, defeated);
     }
+    if (!hits) this.missShot(n);
+    this.input.value = String(n);
     this.flash(this.input, hits ? "hit" : "miss");
-    if (this.resolved >= this.level.monsterCount) this.end(true);
   }
 
+  // The earlier a monster is defeated (the less of its walk it has covered), the more points.
+  // It counts right away; the monster itself pops when the number reaches it.
   defeat(m) {
     m.dead = true;
     this.resolved++;
-    this.removeLater(m, "pop");
+    this.score += Math.round(POINTS_MIN + (POINTS_MAX - POINTS_MIN) * (1 - m.t));
     this.updateHud();
   }
 
@@ -194,6 +268,6 @@ class Game {
   end(won) {
     if (!this.running) return;
     this.stop();
-    this.onEnd(won);
+    this.onEnd(won, this.score);
   }
 }

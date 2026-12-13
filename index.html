@@ -34,24 +34,33 @@
       <div id="game-area" class="game-area">
         <div id="monsters"></div>
         <div id="player" class="player"></div>
+        <div id="shots"></div>
+
+        <div id="quit-overlay" class="overlay" hidden>
+          <h2>Quit level?</h2>
+          <p>Your score will be lost.</p>
+          <div class="overlay-buttons">
+            <button id="keep-btn" class="btn" type="button"><span class="key">1</span> Keep playing</button>
+            <button id="quit-confirm-btn" class="btn" type="button"><span class="key">0</span> Quit</button>
+          </div>
+        </div>
 
         <div id="end-overlay" class="overlay" hidden>
           <h2 id="end-message"></h2>
           <p id="end-sub"></p>
+          <p class="end-score-label">Score</p>
+          <p id="end-score" class="end-score"></p>
           <div class="overlay-buttons">
-            <button id="retry-btn" class="btn" type="button">Play again</button>
-            <button id="menu-btn" class="btn" type="button">Menu</button>
+            <button id="retry-btn" class="btn" type="button"><span class="key">1</span> Play again</button>
+            <button id="menu-btn" class="btn" type="button"><span class="key">0</span> Menu</button>
           </div>
         </div>
       </div>
 
-      <form id="answer-form" class="answer-form" autocomplete="off">
-        <label for="answer" class="answer-hint">Type a number, then press Enter</label>
-        <div class="answer-row">
-          <input id="answer" class="answer" type="text" inputmode="numeric" maxlength="4">
-          <button class="btn" type="submit">Go</button>
-        </div>
-      </form>
+      <div class="answer-box">
+        <label for="answer" class="answer-hint">Press a number key (0 = quit)</label>
+        <input id="answer" class="answer" type="text" inputmode="numeric" autocomplete="off">
+      </div>
     </section>
 
     <!-- Level list -->
@@ -83,6 +92,20 @@
     </section>
   </main>
 
+  <!-- Tutorial shown after a while with no number presses (see js/tutorial.js) -->
+  <div id="tutorial" class="tutorial" role="dialog" aria-label="How to play" hidden>
+    <h2 class="tut-title">How to play</h2>
+    <p id="tut-caption" class="tut-caption" aria-live="polite"></p>
+    <div id="tut-stage" class="tut-stage">
+      <div id="tut-arena" class="tut-arena game-area">
+        <div id="tut-player" class="player"></div>
+      </div>
+      <div id="tut-pad" class="tut-pad" aria-hidden="true"></div>
+      <div id="tut-hand" class="tut-hand" aria-hidden="true"></div>
+    </div>
+    <p class="tut-hint">Press any key to play</p>
+  </div>
+
   <script src="js/config.js"></script>
   <script src="js/rules.js"></script>
   <script src="js/levels.js"></script>
@@ -90,6 +113,7 @@
   <script src="js/storage.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/tutorial.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/main.js"></script>
 </body>

@@ -37,6 +37,21 @@ const PIXEL_ART = {
     "..LL..LL..",
     "..LL..LL..",
   ],
+  // Pointing hand, finger up. The tutorial flips it so the finger points down.
+  hand: [
+    "....OO......",
+    "...OSSO.....",
+    "...OSSO.....",
+    "...OSSO.....",
+    "...OSSO.....",
+    "..OOSSOOOO..",
+    ".OSSSSOSSSO.",
+    ".OSSSSOSSSO.",
+    ".OSSSSSSSSO.",
+    "..OSSSSSSO..",
+    "..OSSSSSSO..",
+    "..OOOOOOOO..",
+  ],
   heart: [
     ".XX.XX.",
     "XXXXXXX",
@@ -93,4 +108,15 @@ function makeMonsterSprite() {
 
 function heartSVG(full) {
   return pixelSVG(PIXEL_ART.heart, { X: full ? "#e94f6a" : "#3a3456" }, 4);
+}
+
+const HAND_SCALE = 5;
+// Where the fingertip is inside the hand image (px from its top-left once flipped to point down).
+const HAND_TIP = { x: 5 * HAND_SCALE, y: PIXEL_ART.hand.length * HAND_SCALE };
+
+function makeHandSprite() {
+  const el = document.createElement("div");
+  el.className = "sprite";
+  el.innerHTML = pixelSVG(PIXEL_ART.hand, { O: "#6b3f2a", S: "#f5c9a0" }, HAND_SCALE);
+  return el;
 }
