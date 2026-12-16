@@ -488,9 +488,11 @@ img.sprite, .level img.sprite { width: 64px; height: 64px; }
 .char-overlay .level .sprite { margin-bottom: 0.5rem; }
 .char-overlay .level .num { font-size: 1.2rem; margin-bottom: 0.4rem; }
 .char-overlay .level .name { margin-bottom: 0; }
+#difficulties .level { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+.char-overlay .level .desc { margin-top: 0.6rem; font-size: 0.5rem; line-height: 1.6; color: var(--muted); }
+.hud-difficulty { color: var(--muted); font-size: 0.6rem; }
 .char-hint { margin: 1.25rem 0 0 !important; font-size: 0.55rem !important; color: var(--muted); }
 .char-overlay .start-btn { margin-top: 1.25rem; font-size: 1.1rem; padding: 0.6rem 1.8rem; }
 
-/* The answer digit in place-value labels (e.g. the 9 in "392 TENS"). */
-.label .hl,
+/* The answer digit in the tutorial caption (e.g. the 9 in "392 TENS"). */
 .tut-caption .hl { color: #fff; background: var(--action); padding: 3px 3px; margin: 0 2px; }

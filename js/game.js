@@ -12,6 +12,17 @@ const SHOT_HOLD = 0.12;      // seconds a number hovers over the player's head b
 const SHOT_MIN_FLIGHT = 0.22; // seconds; flight time grows with distance up to the max
 const SHOT_MAX_FLIGHT = 0.52;
 const END_DELAY = 0.9;       // seconds after the last monster is gone before the level ends (lets the final points show)
+const ONE_AT_A_TIME_GAP = 1.2; // seconds between one monster leaving and the next appearing (EASY)
+
+// Difficulty changes a level's speed and spawning. HARD plays the level exactly as it is set up.
+//   travelScale - multiplies the level's travel time (bigger = slower monsters)
+//   spawnScale  - multiplies the wait between monsters
+//   oneAtATime  - the next monster waits until the one on screen is gone
+const DIFFICULTIES = [
+  { id: "easy", name: "EASY", desc: "Extra slow, one at a time", travelScale: 2.25, spawnScale: 1, oneAtATime: true },
+  { id: "medium", name: "MEDIUM", desc: "Slower, longer waits", travelScale: 1.5, spawnScale: 1.75, oneAtATime: false },
+  { id: "hard", name: "HARD", desc: "Full speed", travelScale: 1, spawnScale: 1, oneAtATime: false },
+];
 
 class Game {
   constructor({ area, monstersEl, shotsEl, heartsEl, remainingEl, scoreEl, input, onEnd }) {
@@ -28,9 +39,12 @@ class Game {
     this.tick = this.tick.bind(this);
   }
 
-  start(level) {
+  start(level, difficulty = DIFFICULTIES[DIFFICULTIES.length - 1]) {
     this.stop();
     this.level = level;
+    this.difficulty = difficulty;
+    this.travelTime = level.travelTime * difficulty.travelScale;
+    this.spawnInterval = level.spawnInterval * difficulty.spawnScale;
     this.lives = level.lives;
     this.spawned = 0;
     this.resolved = 0; // monsters defeated or that reached the player
@@ -75,10 +89,15 @@ class Game {
     this.last = now;
 
     if (this.spawned < this.level.monsterCount) {
-      this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0) {
-        this.spawn();
-        this.spawnTimer = this.level.spawnInterval;
+      if (this.difficulty.oneAtATime && this.monsters.length) {
+        // Wait while a monster is still on screen; the countdown starts once it is gone.
+        this.spawnTimer = this.spawned ? ONE_AT_A_TIME_GAP : this.spawnTimer;
+      } else {
+        this.spawnTimer -= dt;
+        if (this.spawnTimer <= 0) {
+          this.spawn();
+          this.spawnTimer = this.spawnInterval;
+        }
       }
     }
 
@@ -87,7 +106,7 @@ class Game {
     for (const m of this.monsters) {
       // A monster that was just defeated keeps walking (for show only) until the number reaches it.
       if (m.dead && !m.dying) continue;
-      m.t = Math.min(1, m.t + dt / this.level.travelTime);
+      m.t = Math.min(1, m.t + dt / this.travelTime);
       const x = (m.sx + (0.5 - m.sx) * m.t) * w;
       const y = (m.sy + (0.5 - m.sy) * m.t) * h;
       m.x = x;

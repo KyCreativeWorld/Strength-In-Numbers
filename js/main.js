@@ -151,12 +151,58 @@ function renderCharacters() {
   });
 }
 
-// Pick a character and let the level begin.
+// Pick a character, then choose how hard the level plays.
 function chooseCharacter(character) {
   selectedCharacterId = character.id;
   charOverlay.hidden = true;
   setPlayerSprite(character);
-  game.resume();
+  openDifficulty();
+}
+
+function backToCharacters() {
+  diffOverlay.hidden = true;
+  renderCharacters();
+  charOverlay.hidden = false;
+  characterShownAt = performance.now();
+}
+
+// ---------- Difficulty (inside the level, after the character) ----------
+
+const diffOverlay = document.getElementById("diff-overlay");
+const difficultiesEl = document.getElementById("difficulties");
+const difficultyEl = document.getElementById("game-difficulty");
+let selectedDifficulty = DIFFICULTIES[DIFFICULTIES.length - 1]; // HARD: the level as it is set up
+let difficultyShownAt = 0;
+
+function renderDifficulties() {
+  difficultiesEl.innerHTML = "";
+  DIFFICULTIES.forEach((difficulty, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "level";
+    for (const [cls, text] of [["num", i + 1], ["name", difficulty.name], ["desc", difficulty.desc]]) {
+      const span = document.createElement("span");
+      span.className = cls;
+      span.textContent = text;
+      btn.appendChild(span);
+    }
+    btn.addEventListener("click", () => chooseDifficulty(difficulty));
+    difficultiesEl.appendChild(btn);
+  });
+}
+
+function openDifficulty() {
+  renderDifficulties();
+  diffOverlay.hidden = false;
+  difficultyShownAt = performance.now();
+}
+
+// Start the level fresh at the chosen difficulty.
+function chooseDifficulty(difficulty) {
+  selectedDifficulty = difficulty;
+  diffOverlay.hidden = true;
+  difficultyEl.textContent = difficulty.name;
+  game.start(currentLevel, difficulty);
   answerInput.focus();
 }
 
@@ -169,21 +215,24 @@ function openLevel(level) {
   overlay.hidden = true;
   quitOverlay.hidden = true;
   charOverlay.hidden = true;
+  diffOverlay.hidden = true;
+  difficultyEl.textContent = selectedDifficulty.name;
   setPlayerSprite(selectedCharacter());
   show("game");
-  game.start(level);
+  game.start(level, selectedDifficulty);
 }
 
-// Straight into a level with the character already chosen (used by "Play again").
+// Straight into a level with the character and difficulty already chosen (used by "Play again").
 function playLevel(level) {
   openLevel(level);
   answerInput.focus();
 }
 
 // From the menu: the level opens at once, but the monsters wait (frozen) until the
-// player picks a character.
+// player picks a character and then a difficulty.
 function enterLevel(level) {
   openLevel(level);
+  difficultyEl.textContent = ""; // shown once one is chosen
   game.pause();
   renderCharacters();
   charOverlay.hidden = false;
@@ -194,6 +243,7 @@ function goToMenu() {
   game.stop();
   quitOverlay.hidden = true;
   charOverlay.hidden = true;
+  diffOverlay.hidden = true;
   show("menu");
 }
 
@@ -214,7 +264,8 @@ function closeQuitPrompt() {
 // Keyboard: in the game every digit key is an answer (0 = ask to quit the level, then
 // 0 = quit / 1 = keep playing; on the score screen 1 = play again, 0 = menu);
 // on the menu, 1-9 enter levels 1-9 and 0 enters level 10 (clicking a level does the same), where 1, 2 choose a
-// character and start (0 goes back). Enter confirms the highlighted character.
+// character, then 1, 2, 3 choose EASY / MEDIUM / HARD and start (0 goes back a step).
+// Enter confirms the highlighted character.
 function handleDigit(digit) {
   noteActivity();
   if (tutorial.active) { // the tutorial normally catches keys first; this covers on-screen keyboards
@@ -227,6 +278,11 @@ function handleDigit(digit) {
       if (performance.now() - characterShownAt < CHARACTER_KEY_DELAY_MS) return;
       if (digit === 0) goToMenu();
       else if (CHARACTERS[digit - 1]) chooseCharacter(CHARACTERS[digit - 1]);
+    } else if (!diffOverlay.hidden) {
+      // Difficulty: 1 = EASY, 2 = MEDIUM, 3 = HARD; 0 goes back to the characters.
+      if (performance.now() - difficultyShownAt < CHARACTER_KEY_DELAY_MS) return;
+      if (digit === 0) backToCharacters();
+      else if (DIFFICULTIES[digit - 1]) chooseDifficulty(DIFFICULTIES[digit - 1]);
     } else if (!quitOverlay.hidden) {
       // Quit prompt: 0 = quit, 1 = keep playing. Other numbers are ignored.
       if (digit === 1) closeQuitPrompt();
