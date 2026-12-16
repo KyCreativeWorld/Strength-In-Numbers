@@ -85,7 +85,8 @@ class Game {
     const w = this.area.clientWidth;
     const h = this.area.clientHeight;
     for (const m of this.monsters) {
-      if (m.dead) continue;
+      // A monster that was just defeated keeps walking (for show only) until the number reaches it.
+      if (m.dead && !m.dying) continue;
       m.t = Math.min(1, m.t + dt / this.level.travelTime);
       const x = (m.sx + (0.5 - m.sx) * m.t) * w;
       const y = (m.sy + (0.5 - m.sy) * m.t) * h;
@@ -98,7 +99,7 @@ class Game {
       const half = m.labelsWidth / 2;
       const shift = Math.min(Math.max(x - half, LABEL_MARGIN), w - LABEL_MARGIN - m.labelsWidth) - (x - half);
       m.labelsEl.style.transform = `translateX(calc(-50% + ${shift}px))`;
-      if (m.t >= 1 || Math.hypot(x - w / 2, y - h / 2) < CONTACT_DISTANCE) {
+      if (!m.dead && (m.t >= 1 || Math.hypot(x - w / 2, y - h / 2) < CONTACT_DISTANCE)) {
         this.hitPlayer(m);
         if (!this.running) return;
       }
@@ -136,6 +137,7 @@ class Game {
   // The hit shows when the number arrives: a flash, or the monster popping if it was defeated.
   landShot(s) {
     s.el.remove();
+    s.m.dying = false; // stops walking
     if (s.defeated) {
       this.removeLater(s.m, "pop");
       this.showPoints(s.m);
@@ -218,7 +220,7 @@ class Game {
     m.labels.forEach((label, i) => {
       const span = document.createElement("span");
       span.className = i === 0 ? "label active" : "label";
-      span.textContent = label.text;
+      renderLabelContent(span, label);
       m.labelsEl.appendChild(span);
     });
     m.labelsWidth = m.labelsEl.offsetWidth;
@@ -234,9 +236,13 @@ class Game {
       hits++;
       m.labels.shift();
       const defeated = !m.labels.length;
-      if (defeated) this.defeat(m);
-      else this.renderLabels(m); // a defeated monster keeps its last label until the number lands
-      this.fireShot(n, m, defeated);
+      if (defeated) {
+        this.defeat(m); // scored now, at the monster's current position along its walk
+        m.dying = true; // but it keeps walking, harmlessly, until the number lands
+      } else {
+        this.renderLabels(m);
+      }
+      this.fireShot(n, m, defeated); // a defeated monster keeps its last label until this lands
     }
     if (!hits) this.missShot(n);
     this.input.value = String(n);

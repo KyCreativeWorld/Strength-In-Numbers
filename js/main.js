@@ -9,7 +9,6 @@ LevelStore.init();
 
 const screens = {
   menu: document.getElementById("menu-screen"),
-  character: document.getElementById("character-screen"),
   game: document.getElementById("game-screen"),
   editor: document.getElementById("editor-screen"),
   edit: document.getElementById("edit-screen"),
@@ -35,7 +34,7 @@ let selectedId = null;
 
 function renderMenu() {
   const levels = LevelStore.all();
-  if (!levels.some((l) => l.id === selectedId)) selectedId = levels[0] ? levels[0].id : null;
+  if (!levels.some((l) => l.id === selectedId)) selectedId = null; // nothing is highlighted until the player picks a level
   startBtn.disabled = !selectedId;
 
   levelsEl.innerHTML = "";
@@ -105,12 +104,12 @@ function setPlayerSprite(character) {
   playerEl.replaceChildren(makePlayerSprite(character));
 }
 
-// ---------- Character selection ----------
+// ---------- Character selection (inside the level) ----------
 
+const charOverlay = document.getElementById("char-overlay");
 const charactersEl = document.getElementById("characters");
 const charStartBtn = document.getElementById("char-start-btn");
 let selectedCharacterId = CHARACTERS[0].id;
-let pendingLevel = null; // the level picked on the menu, waiting for a character
 let characterShownAt = 0;
 const CHARACTER_KEY_DELAY_MS = 300; // stops a double-tap of a level's number from also picking a character
 
@@ -135,6 +134,7 @@ function renderCharacters() {
     }
     btn.addEventListener("click", () => {
       selectedCharacterId = character.id;
+      setPlayerSprite(character); // the player in the level changes to match
       renderCharacters();
       charactersEl.children[i].focus();
     });
@@ -142,42 +142,54 @@ function renderCharacters() {
   });
 }
 
-// Menu -> character screen. The level starts once a character is chosen.
-function pickLevel(level) {
-  pendingLevel = level;
-  document.getElementById("char-level-name").textContent = `Level: ${level.name}`;
-  renderCharacters();
-  show("character");
-  characterShownAt = performance.now();
-}
-
+// Pick a character and let the level begin.
 function chooseCharacter(character) {
   selectedCharacterId = character.id;
-  if (pendingLevel) playLevel(pendingLevel);
+  charOverlay.hidden = true;
+  setPlayerSprite(character);
+  game.resume();
+  answerInput.focus();
 }
 
 charStartBtn.addEventListener("click", () => chooseCharacter(selectedCharacter()));
-document.getElementById("char-back-btn").addEventListener("click", () => show("menu"));
 
-function playLevel(level) {
+// Set up the level screen and start the level's game state.
+function openLevel(level) {
   currentLevel = level;
   levelNameEl.textContent = level.name;
   overlay.hidden = true;
   quitOverlay.hidden = true;
+  charOverlay.hidden = true;
   setPlayerSprite(selectedCharacter());
   show("game");
   game.start(level);
+}
+
+// Straight into a level with the character already chosen (used by "Play again").
+function playLevel(level) {
+  openLevel(level);
   answerInput.focus();
+}
+
+// From the menu: the level opens at once, but the monsters wait (frozen) until the
+// player picks a character.
+function enterLevel(level) {
+  openLevel(level);
+  game.pause();
+  renderCharacters();
+  charOverlay.hidden = false;
+  characterShownAt = performance.now();
 }
 
 startBtn.addEventListener("click", () => {
   const level = LevelStore.get(selectedId);
-  if (level) pickLevel(level);
+  if (level) enterLevel(level);
 });
 
 function goToMenu() {
   game.stop();
   quitOverlay.hidden = true;
+  charOverlay.hidden = true;
   show("menu");
 }
 
@@ -197,8 +209,8 @@ function closeQuitPrompt() {
 
 // Keyboard: in the game every digit key is an answer (0 = ask to quit the level, then
 // 0 = quit / 1 = keep playing; on the score screen 1 = play again, 0 = menu);
-// on the menu, 1-9 pick levels 1-9 and 0 picks level 10 (then choose a character with 1, 2;
-// 0 goes back). Enter confirms the highlighted level or character.
+// on the menu, 1-9 enter levels 1-9 and 0 enters level 10, where 1, 2 choose a character and
+// start (0 goes back). Enter confirms the highlighted level or character.
 function handleDigit(digit) {
   noteActivity();
   if (tutorial.active) { // the tutorial normally catches keys first; this covers on-screen keyboards
@@ -206,7 +218,12 @@ function handleDigit(digit) {
     return;
   }
   if (!screens.game.hidden) {
-    if (!quitOverlay.hidden) {
+    if (!charOverlay.hidden) {
+      // Character choice: 1, 2, ... pick a character and start; 0 goes back to the menu.
+      if (performance.now() - characterShownAt < CHARACTER_KEY_DELAY_MS) return;
+      if (digit === 0) goToMenu();
+      else if (CHARACTERS[digit - 1]) chooseCharacter(CHARACTERS[digit - 1]);
+    } else if (!quitOverlay.hidden) {
       // Quit prompt: 0 = quit, 1 = keep playing. Other numbers are ignored.
       if (digit === 1) closeQuitPrompt();
       else if (digit === 0 && performance.now() - quitShownAt > QUIT_KEY_DELAY_MS) goToMenu();
@@ -221,28 +238,19 @@ function handleDigit(digit) {
     }
   } else if (!screens.menu.hidden) {
     const level = LevelStore.all()[digit === 0 ? 9 : digit - 1];
-    if (level) {
-      selectedId = level.id;
-      renderMenu(); // so the menu shows this level as picked when the player comes back
-      pickLevel(level);
-    }
-  } else if (!screens.character.hidden) {
-    // Character screen: 1, 2, ... pick a character and start; 0 goes back to the menu.
-    if (performance.now() - characterShownAt < CHARACTER_KEY_DELAY_MS) return;
-    if (digit === 0) show("menu");
-    else if (CHARACTERS[digit - 1]) chooseCharacter(CHARACTERS[digit - 1]);
+    if (level) enterLevel(level);
   }
 }
 
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (screens.game.hidden && screens.menu.hidden && screens.character.hidden) return; // editor screens need normal typing
+  if (screens.game.hidden && screens.menu.hidden) return; // editor screens need normal typing
   if (/^[0-9]$/.test(e.key)) {
     e.preventDefault(); // keep the digit out of the answer box; handled here instead
     if (!e.repeat) handleDigit(Number(e.key));
   } else if (e.key === "Enter" && !(e.target.closest && e.target.closest("button"))) {
     if (!screens.menu.hidden) startBtn.click();
-    else if (!screens.character.hidden) charStartBtn.click();
+    else if (!screens.game.hidden && !charOverlay.hidden) charStartBtn.click();
   }
 });
 

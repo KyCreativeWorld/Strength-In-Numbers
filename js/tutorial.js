@@ -27,6 +27,9 @@ const TUT_PRESS_MS = 800;      // the press itself (finger comes down)
 const TUT_FLY_MS = 450;        // the pressed number flies at the monster
 const TUT_AFTER_PRESS_MS = 700;
 
+const TUT_FILL = 0.92; // the tutorial is scaled to fill this much of the screen
+const TUT_MAX_SCALE = 2.5;
+
 const TUT_CANCELLED = Symbol("tutorial cancelled");
 
 class Tutorial {
@@ -36,12 +39,14 @@ class Tutorial {
     this.root = root;
     this.onExit = onExit;
     this.active = false;
+    this.content = root.querySelector("#tut-content");
     this.stage = root.querySelector("#tut-stage");
     this.arena = root.querySelector("#tut-arena");
     this.pad = root.querySelector("#tut-pad");
     this.hand = root.querySelector("#tut-hand");
     this.caption = root.querySelector("#tut-caption");
     this._cancel = null;
+    this._onResize = () => this._fit();
 
     root.querySelector("#tut-player").appendChild(makePlayerSprite());
     this.hand.appendChild(makeHandSprite());
@@ -73,6 +78,8 @@ class Tutorial {
     this.active = true;
     this.root.hidden = false;
     document.addEventListener("keydown", this._onKey, true);
+    window.addEventListener("resize", this._onResize);
+    this._fit();
     this._run();
   }
 
@@ -86,6 +93,7 @@ class Tutorial {
   _stop() {
     this.active = false;
     document.removeEventListener("keydown", this._onKey, true);
+    window.removeEventListener("resize", this._onResize);
     if (this._cancel) this._cancel();
     this.root.hidden = true;
     this.arena.querySelectorAll(".monster, .shot").forEach((m) => m.remove());
@@ -124,11 +132,23 @@ class Tutorial {
     for (const [n, key] of Object.entries(this.keys)) key.classList.toggle("glow", digits.includes(Number(n)));
   }
 
-  // Position of an element's top-center (plus dy), in the stage's coordinates.
+  // Scale the whole tutorial so it takes up most of the screen.
+  _fit() {
+    const c = this.content;
+    const k = Math.min(
+      (TUT_FILL * window.innerWidth) / c.offsetWidth,
+      (TUT_FILL * window.innerHeight) / c.offsetHeight,
+      TUT_MAX_SCALE,
+    );
+    c.style.transform = `scale(${k})`;
+  }
+
+  // Position of an element's top-center (plus dy), in the stage's own (unscaled) coordinates.
   _pointOf(el, dy = 0) {
     const r = el.getBoundingClientRect();
     const s = this.stage.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - s.left, y: r.top - s.top + dy };
+    const k = s.width / this.stage.offsetWidth; // how much the tutorial is scaled on screen
+    return { x: (r.left + r.width / 2 - s.left) / k, y: (r.top - s.top) / k + dy };
   }
 
   // Put the hand's fingertip at (x, y) at once, fading the hand in.
@@ -185,7 +205,7 @@ class Tutorial {
     labels.className = "labels";
     const labelEl = document.createElement("span");
     labelEl.className = "label active";
-    labelEl.textContent = label.text;
+    renderLabelContent(labelEl, label);
     labels.appendChild(labelEl);
     monster.append(labels, makeMonsterSprite());
     monster.style.transition = "none";

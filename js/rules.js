@@ -12,6 +12,8 @@
 //   valid  - optional. Rejects param values that can't be answered (e.g. 105 TENS,
 //            because the answer would be 0).
 //   label  - text shown above the monster
+//   parts  - optional. Splits the label into pieces so one can be highlighted, as
+//            [{ text, hl }]. Used by the place-value labels to mark the answer digit.
 //   prompt - instruction shown in the tutorial, e.g. "Press an ODD number!"
 //   check  - returns true if the typed digit n satisfies the label
 const RULE_TYPES = {
@@ -55,6 +57,7 @@ const RULE_TYPES = {
     param: { min: 10, max: 9999, default: [10, 999] },
     valid: (p) => placeDigit(p, 1) !== 0,
     label: (p) => `${p} ONES`,
+    parts: (p) => placeParts(p, 1, "ONES"),
     prompt: (p) => `Press the ONES digit of ${p}!`,
     check: (n, p) => n === placeDigit(p, 1),
   },
@@ -63,6 +66,7 @@ const RULE_TYPES = {
     param: { min: 10, max: 9999, default: [10, 999] },
     valid: (p) => placeDigit(p, 10) !== 0,
     label: (p) => `${p} TENS`,
+    parts: (p) => placeParts(p, 10, "TENS"),
     prompt: (p) => `Press the TENS digit of ${p}!`,
     check: (n, p) => n === placeDigit(p, 10),
   },
@@ -71,10 +75,21 @@ const RULE_TYPES = {
     param: { min: 100, max: 9999, default: [100, 999] },
     valid: (p) => placeDigit(p, 100) !== 0,
     label: (p) => `${p} HUNDREDS`,
+    parts: (p) => placeParts(p, 100, "HUNDREDS"),
     prompt: (p) => `Press the HUNDREDS digit of ${p}!`,
     check: (n, p) => n === placeDigit(p, 100),
   },
 };
+
+// Label pieces for a place-value label: each digit of the number, with the digit in the
+// given place marked (hl), then the word (TENS, ...).
+function placeParts(num, place, word) {
+  const digits = String(num);
+  const marked = digits.length - 1 - Math.round(Math.log10(place));
+  const parts = [...digits].map((text, i) => ({ text, hl: i === marked }));
+  parts.push({ text: ` ${word}` });
+  return parts;
+}
 
 // Digit of num in a place: place 1 = ones, 10 = tens, 100 = hundreds.
 function placeDigit(num, place) {
@@ -109,9 +124,28 @@ function pickParam(def, min, max) {
 function makeLabel(rule) {
   const def = RULE_TYPES[rule.type];
   const p = def.param ? pickParam(def, rule.min, rule.max) : null;
-  return { type: rule.type, p, text: def.label(p), prompt: def.prompt(p) };
+  return { type: rule.type, p, text: def.label(p), parts: def.parts ? def.parts(p) : null, prompt: def.prompt(p) };
 }
 
 function checkLabel(label, n) {
   return RULE_TYPES[label.type].check(n, label.p);
+}
+
+// Fill a label element with a label's text, marking the highlighted piece if it has one.
+function renderLabelContent(el, label) {
+  if (!label.parts) {
+    el.textContent = label.text;
+    return;
+  }
+  el.textContent = "";
+  for (const part of label.parts) {
+    if (part.hl) {
+      const mark = document.createElement("span");
+      mark.className = "hl";
+      mark.textContent = part.text;
+      el.appendChild(mark);
+    } else {
+      el.append(part.text);
+    }
+  }
 }
