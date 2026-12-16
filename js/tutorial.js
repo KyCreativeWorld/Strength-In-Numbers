@@ -23,6 +23,8 @@ const TUT_WALK_MS = 2600;      // monster walks in
 const TUT_AFTER_WALK_MS = 700; // pause once it has stopped
 const TUT_TO_LABEL_MS = 1100;  // hand moves to the label
 const TUT_AT_LABEL_MS = 1800;  // hand holds on the label
+const TUT_HL_FADE_MS = 700;    // ONES/TENS/HUNDREDS: the answer digit's highlight fades in (matches the CSS)
+const TUT_HL_HOLD_MS = 1000;   // ...and is shown before the hand moves on
 const TUT_TO_PAD_MS = 1200;    // hand moves to the number pad
 const TUT_AT_PAD_MS = 1500;    // hand holds over the pad
 const TUT_TO_KEY_MS = 1000;    // hand moves over the key it will press
@@ -191,13 +193,13 @@ class Tutorial {
     shot.remove();
   }
 
-  // Show the labels on the tutorial monster: plain text (the tutorial marks the answer digit
-  // in the caption instead), with only the leftmost one active.
+  // Show the labels on the tutorial monster, with only the leftmost one active. A place-value
+  // label's answer digit is wrapped but not highlighted yet (step 2b fades it in).
   _renderLabels(el, labels) {
     el.replaceChildren(...labels.map((label, i) => {
       const span = document.createElement("span");
       span.className = i === 0 ? "label active" : "label";
-      span.textContent = label.text;
+      renderLabelContent(span, label);
       return span;
     }));
   }
@@ -250,6 +252,13 @@ class Tutorial {
       this._setCaption(!multi ? "Look at the label!" : i === 0 ? "Start with the LEFT label!" : "Now the next label!");
       this._glow(answers);
       await this._wait(TUT_AT_LABEL_MS);
+
+      // 2b. ONES / TENS / HUNDREDS: the right digit on the label lights up.
+      const digitEl = labelsEl.children[0].querySelector(".hl");
+      if (digitEl) {
+        digitEl.classList.add("on");
+        await this._wait(TUT_HL_FADE_MS + TUT_HL_HOLD_MS);
+      }
 
       // 3. The hand points at the number pad.
       const atPad = this._pointOf(this.pad, -8);
