@@ -15,6 +15,7 @@
 //   parts  - optional. Splits the label into pieces so one can be highlighted, as
 //            [{ text, hl }]. Used by the place-value labels to mark the answer digit.
 //   prompt - instruction shown in the tutorial, e.g. "Press an ODD number!"
+//   promptParts - optional, like parts, for the prompt (marks the answer digit in the tutorial's caption)
 //   check  - returns true if the typed digit n satisfies the label
 const RULE_TYPES = {
   odd: {
@@ -33,14 +34,14 @@ const RULE_TYPES = {
     name: "More than",
     param: { min: 1, max: 8, default: [1, 8] },
     label: (p) => `MORE THAN ${p}`,
-    prompt: (p) => `Press a number larger THAN ${p}!`,
+    prompt: (p) => `Press a number LARGER THAN ${p}!`,
     check: (n, p) => n > p,
   },
   lessThan: {
     name: "Less than",
     param: { min: 2, max: 10, default: [2, 10] },
     label: (p) => `LESS THAN ${p}`,
-    prompt: (p) => `Press a number smaller THAN ${p}!`,
+    prompt: (p) => `Press a number SMALLER THAN ${p}!`,
     check: (n, p) => n < p,
   },
   multipleOf: {
@@ -59,6 +60,7 @@ const RULE_TYPES = {
     label: (p) => `${p} ONES`,
     parts: (p) => placeParts(p, 1, "ONES"),
     prompt: (p) => `Press the ONES digit of ${p}!`,
+    promptParts: (p) => placePromptParts(p, 1, "ONES"),
     check: (n, p) => n === placeDigit(p, 1),
   },
   tensPlace: {
@@ -68,6 +70,7 @@ const RULE_TYPES = {
     label: (p) => `${p} TENS`,
     parts: (p) => placeParts(p, 10, "TENS"),
     prompt: (p) => `Press the TENS digit of ${p}!`,
+    promptParts: (p) => placePromptParts(p, 10, "TENS"),
     check: (n, p) => n === placeDigit(p, 10),
   },
   hundredsPlace: {
@@ -77,6 +80,7 @@ const RULE_TYPES = {
     label: (p) => `${p} HUNDREDS`,
     parts: (p) => placeParts(p, 100, "HUNDREDS"),
     prompt: (p) => `Press the HUNDREDS digit of ${p}!`,
+    promptParts: (p) => placePromptParts(p, 100, "HUNDREDS"),
     check: (n, p) => n === placeDigit(p, 100),
   },
 };
@@ -89,6 +93,17 @@ function placeParts(num, place, word) {
   const parts = [...digits].map((text, i) => ({ text, hl: i === marked }));
   parts.push({ text: ` ${word}` });
   return parts;
+}
+
+// Same idea for the tutorial's instruction ("Press the TENS digit of 392!"): the answer digit is marked.
+function placePromptParts(num, place, word) {
+  const digits = String(num);
+  const marked = digits.length - 1 - Math.round(Math.log10(place));
+  return [
+    { text: `Press the ${word} digit of ` },
+    ...[...digits].map((text, i) => ({ text, hl: i === marked })),
+    { text: "!" },
+  ];
 }
 
 // Digit of num in a place: place 1 = ones, 10 = tens, 100 = hundreds.
@@ -124,7 +139,7 @@ function pickParam(def, min, max) {
 function makeLabel(rule) {
   const def = RULE_TYPES[rule.type];
   const p = def.param ? pickParam(def, rule.min, rule.max) : null;
-  return { type: rule.type, p, text: def.label(p), parts: def.parts ? def.parts(p) : null, prompt: def.prompt(p) };
+  return { type: rule.type, p, text: def.label(p), parts: def.parts ? def.parts(p) : null, prompt: def.prompt(p), promptParts: def.promptParts ? def.promptParts(p) : null };
 }
 
 function checkLabel(label, n) {

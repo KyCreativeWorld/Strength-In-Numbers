@@ -123,8 +123,9 @@ class Tutorial {
     });
   }
 
+  // text is a string, or { text, parts } when part of it (an answer digit) is highlighted.
   _setCaption(text) {
-    this.caption.textContent = text;
+    renderLabelContent(this.caption, typeof text === "string" ? { text, parts: null } : text);
   }
 
   // Light up the given number keys (and nothing else).
@@ -205,7 +206,7 @@ class Tutorial {
     labels.className = "labels";
     const labelEl = document.createElement("span");
     labelEl.className = "label active";
-    renderLabelContent(labelEl, label);
+    labelEl.textContent = label.text; // plain here: the tutorial marks the answer digit in the caption instead
     labels.appendChild(labelEl);
     monster.append(labels, makeMonsterSprite());
     monster.style.transition = "none";
@@ -233,7 +234,7 @@ class Tutorial {
     // 3. The hand points at the number pad.
     const atPad = this._pointOf(this.pad, -8);
     this._handTo(atPad.x, atPad.y, TUT_TO_PAD_MS);
-    this._setCaption(label.prompt);
+    this._setCaption({ text: label.prompt, parts: label.promptParts });
     await this._wait(TUT_TO_PAD_MS + TUT_AT_PAD_MS);
 
     // 4. It moves over one glowing key and slowly presses it. The glow stops, the monster is gone.

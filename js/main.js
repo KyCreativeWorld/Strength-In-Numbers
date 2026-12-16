@@ -20,23 +20,37 @@ function noteActivity() {
   lastActivity = performance.now();
 }
 
+// Scale the visible menu/game screen so it takes up most of the window.
+const FIT_FILL = 0.94;
+const FIT_MAX_SCALE = 2.5;
+const mainEl = document.querySelector("main");
+function fitScreen() {
+  const el = [screens.menu, screens.game].find((s) => !s.hidden);
+  mainEl.classList.toggle("fit-mode", !!el);
+  if (!el) return;
+  const k = Math.min(
+    (FIT_FILL * window.innerWidth) / el.offsetWidth,
+    (FIT_FILL * window.innerHeight) / el.offsetHeight,
+    FIT_MAX_SCALE,
+  );
+  el.style.transform = `scale(${k})`;
+}
+window.addEventListener("resize", fitScreen);
+document.fonts.ready.then(fitScreen); // text sizes change once the pixel font has loaded
+
 function show(name) {
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   window.scrollTo(0, 0);
+  fitScreen();
   noteActivity();
 }
 
 // ---------- Main menu ----------
 
 const levelsEl = document.getElementById("levels");
-const startBtn = document.getElementById("start-btn");
-let selectedId = null;
 
 function renderMenu() {
   const levels = LevelStore.all();
-  if (!levels.some((l) => l.id === selectedId)) selectedId = null; // nothing is highlighted until the player picks a level
-  startBtn.disabled = !selectedId;
-
   levelsEl.innerHTML = "";
   if (!levels.length) {
     const p = document.createElement("p");
@@ -48,8 +62,6 @@ function renderMenu() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "level";
-    btn.setAttribute("role", "radio");
-    btn.setAttribute("aria-checked", String(level.id === selectedId));
     const parts = [["num", i + 1], ["name", level.name], ["desc", levelSummary(level)]];
     for (const [cls, text] of parts) {
       const span = document.createElement("span");
@@ -57,13 +69,10 @@ function renderMenu() {
       span.textContent = text;
       btn.appendChild(span);
     }
-    btn.addEventListener("click", () => {
-      selectedId = level.id;
-      renderMenu();
-      levelsEl.children[i].focus();
-    });
+    btn.addEventListener("click", () => enterLevel(level));
     levelsEl.appendChild(btn);
   });
+  fitScreen(); // the number of levels changes how tall the menu is
 }
 
 // ---------- Game ----------
@@ -181,11 +190,6 @@ function enterLevel(level) {
   characterShownAt = performance.now();
 }
 
-startBtn.addEventListener("click", () => {
-  const level = LevelStore.get(selectedId);
-  if (level) enterLevel(level);
-});
-
 function goToMenu() {
   game.stop();
   quitOverlay.hidden = true;
@@ -209,8 +213,8 @@ function closeQuitPrompt() {
 
 // Keyboard: in the game every digit key is an answer (0 = ask to quit the level, then
 // 0 = quit / 1 = keep playing; on the score screen 1 = play again, 0 = menu);
-// on the menu, 1-9 enter levels 1-9 and 0 enters level 10, where 1, 2 choose a character and
-// start (0 goes back). Enter confirms the highlighted level or character.
+// on the menu, 1-9 enter levels 1-9 and 0 enters level 10 (clicking a level does the same), where 1, 2 choose a
+// character and start (0 goes back). Enter confirms the highlighted character.
 function handleDigit(digit) {
   noteActivity();
   if (tutorial.active) { // the tutorial normally catches keys first; this covers on-screen keyboards
@@ -249,8 +253,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault(); // keep the digit out of the answer box; handled here instead
     if (!e.repeat) handleDigit(Number(e.key));
   } else if (e.key === "Enter" && !(e.target.closest && e.target.closest("button"))) {
-    if (!screens.menu.hidden) startBtn.click();
-    else if (!screens.game.hidden && !charOverlay.hidden) charStartBtn.click();
+    if (!screens.game.hidden && !charOverlay.hidden) charStartBtn.click();
   }
 });
 
@@ -317,7 +320,6 @@ renderMenu();
 
 // Pull levels from the Google Sheet (if configured) and refresh the screens.
 async function syncFromSheet() {
-  startBtn.disabled = true; // don't start a level that is about to be replaced
   await LevelStore.loadFromSheet();
   renderMenu();
   renderEditorList();

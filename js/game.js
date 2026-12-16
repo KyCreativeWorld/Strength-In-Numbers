@@ -142,6 +142,7 @@ class Game {
       this.removeLater(s.m, "pop");
       this.showPoints(s.m);
     } else {
+      setMonsterSpriteLevel(s.m.sprite, s.m.labels.length); // one label fewer: a weaker-looking monster
       this.flash(s.m.el, "zap");
     }
   }
@@ -207,10 +208,11 @@ class Game {
     el.className = "monster";
     const labelsEl = document.createElement("div");
     labelsEl.className = "labels";
-    el.append(labelsEl, makeMonsterSprite());
+    const sprite = makeMonsterSprite(labels.length); // the picture depends on how many labels it has
+    el.append(labelsEl, sprite);
     this.monstersEl.appendChild(el);
 
-    const m = { el, labelsEl, labels, sx, sy, x: sx * w, y: sy * h, t: 0, dead: false };
+    const m = { el, labelsEl, sprite, labels, sx, sy, x: sx * w, y: sy * h, t: 0, dead: false };
     this.renderLabels(m);
     this.monsters.push(m);
   }

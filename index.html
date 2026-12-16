@@ -9,22 +9,21 @@
 <body>
   <main>
     <!-- Main menu -->
-    <section id="menu-screen" class="screen">
+    <section id="menu-screen" class="screen fit">
       <h1>Your Days<br>Are Numbered</h1>
       <p class="tagline">Fight off the cute monsters with your number skills!</p>
 
       <h2>Choose a level</h2>
       <p class="menu-hint">Press a level's number to play it</p>
-      <div id="levels" class="levels" role="radiogroup" aria-label="Levels"></div>
+      <div id="levels" class="levels" role="group" aria-label="Levels"></div>
 
-      <button id="start-btn" class="start-btn" type="button">Start!</button>
       <div class="menu-footer">
         <button id="edit-levels-btn" class="btn" type="button">Edit levels</button>
       </div>
     </section>
 
     <!-- Game -->
-    <section id="game-screen" class="screen" hidden>
+    <section id="game-screen" class="screen fit" hidden>
       <div class="hud">
         <button id="quit-btn" class="btn" type="button">&lt; Quit</button>
         <span id="game-level-name" class="hud-name"></span>

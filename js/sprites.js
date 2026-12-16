@@ -1,47 +1,30 @@
-// Sprites. Placeholder pixel art is drawn from the grids below until real art is added.
-//
-// To use your own pixel art, put the image files in an img/ folder and list them here:
-//   SPRITE_IMAGES.monsters = ["img/slime.png", "img/ghost.png"];   (each monster picks one at random)
-//   CHARACTERS[0].image = "img/hero1.png";                         (one image per playable character)
-const SPRITE_IMAGES = {
-  monsters: [],
-};
+// Sprites: the picture files in assets/ (16x16 pixel art, shown enlarged and crisp), plus a
+// few small hand-drawn pixel graphics (hearts and the tutorial's hand).
 
-// The playable characters shown on the character selection screen, in order (keys 1, 2, ...).
-// Until there is art, each is the placeholder hero in different colors (palette) with `image` unset.
+const SPRITE_PX = 64; // on-screen size of a character or monster picture (16 art pixels x 4)
+
+// The playable characters shown when choosing a character, in order (keys 1, 2, ...).
+// To add one, put its picture in assets/ and add a line here.
 const CHARACTERS = [
-  { id: "sky", name: "Sky", image: null, palette: { H: "#ffd166", S: "#f5c9a0", K: "#14121f", B: "#4fa3ff", L: "#5b52a0" } },
-  { id: "ember", name: "Ember", image: null, palette: { H: "#7a4a2b", S: "#d9a074", K: "#14121f", B: "#ff6b6b", L: "#5b52a0" } },
+  { id: "alex", name: "Alex", image: "assets/Alex.png" },
+  { id: "basil", name: "Basil", image: "assets/Basil.png" },
+  { id: "john", name: "John", image: "assets/John.png" },
 ];
 
-const SPRITE_SCALE = 5; // screen pixels per art pixel for the placeholders
+// Monsters use "assets/Monster Level N.png", where N is how many labels they still have.
+// Monsters with more labels than there are pictures use the highest-numbered picture.
+const MONSTER_MAX_LEVEL = 5;
+
+function monsterImageSrc(labelCount) {
+  const level = Math.min(MONSTER_MAX_LEVEL, Math.max(1, labelCount));
+  return `assets/Monster Level ${level}.png`;
+}
+
+// Load the monster pictures up front so changing a monster's picture never flickers.
+for (let level = 1; level <= MONSTER_MAX_LEVEL; level++) new Image().src = monsterImageSrc(level);
+for (const character of CHARACTERS) new Image().src = character.image;
 
 const PIXEL_ART = {
-  monster: [
-    "...XXXX...",
-    ".XXXXXXXX.",
-    "XXXXXXXXXX",
-    "XXKWXXKWXX",
-    "XXKKXXKKXX",
-    "XPXXXXXXPX",
-    "XXXXMMXXXX",
-    "XXXXXXXXXX",
-    ".XX.XX.XX.",
-  ],
-  player: [
-    "...HHHH...",
-    "..HHHHHH..",
-    "..SSSSSS..",
-    "..SKSSKS..",
-    "..SSSSSS..",
-    "...SSSS...",
-    "..BBBBBB..",
-    ".SBBBBBBS.",
-    ".SBBBBBBS.",
-    "..BBBBBB..",
-    "..LL..LL..",
-    "..LL..LL..",
-  ],
   // Pointing hand, finger up. The tutorial flips it so the finger points down.
   hand: [
     "....OO......",
@@ -67,8 +50,6 @@ const PIXEL_ART = {
   ],
 };
 
-const MONSTER_COLORS = ["#7bd88f", "#6cc4ff", "#ff9ff3", "#ffb86b", "#c3a6ff"];
-
 function pixelSVG(grid, palette, scale) {
   const h = grid.length;
   const w = grid[0].length;
@@ -86,27 +67,24 @@ function imageSprite(src) {
   img.src = src;
   img.alt = "";
   img.className = "sprite";
+  img.width = SPRITE_PX;
+  img.height = SPRITE_PX;
   return img;
 }
 
 function makePlayerSprite(character = CHARACTERS[0]) {
-  if (character.image) return imageSprite(character.image);
-  const el = document.createElement("div");
-  el.className = "sprite";
-  el.innerHTML = pixelSVG(PIXEL_ART.player, character.palette, SPRITE_SCALE);
-  return el;
+  return imageSprite(character.image);
 }
 
-function makeMonsterSprite() {
-  const imgs = SPRITE_IMAGES.monsters;
-  if (imgs.length) return imageSprite(imgs[Math.floor(Math.random() * imgs.length)]);
-  const el = document.createElement("div");
-  el.className = "sprite";
-  const body = MONSTER_COLORS[Math.floor(Math.random() * MONSTER_COLORS.length)];
-  el.innerHTML = pixelSVG(PIXEL_ART.monster, {
-    X: body, K: "#14121f", W: "#ffffff", P: "#ff8fab", M: "#8f2440",
-  }, SPRITE_SCALE);
-  return el;
+// A monster picture for a monster that has labelCount labels left.
+function makeMonsterSprite(labelCount = 1) {
+  return imageSprite(monsterImageSrc(labelCount));
+}
+
+// Swap a monster's picture when its label count changes.
+function setMonsterSpriteLevel(spriteEl, labelCount) {
+  const src = monsterImageSrc(labelCount);
+  if (!spriteEl.src.endsWith(encodeURI(src))) spriteEl.src = src;
 }
 
 function heartSVG(full) {
