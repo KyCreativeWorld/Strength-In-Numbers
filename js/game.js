@@ -266,7 +266,7 @@ class Game {
       this.fireShot(n, m, defeated); // a defeated monster keeps its last label until this lands
     }
     if (!hits) this.missShot(n);
-    this.input.value = String(n);
+    this.input.value = hits ? "" : String(n); // a hit flies off to the monster; a miss stays in the box
     this.flash(this.input, hits ? "hit" : "miss");
   }
 
