@@ -474,7 +474,7 @@ img.sprite, .level img.sprite { width: 64px; height: 64px; }
 .char-hint { margin: 1.25rem 0 0 !important; font-size: 0.55rem !important; color: var(--muted); }
 
 /* Idle tutorial: the answer digit on a monster's label is invisible-boxed until it fades in. */
-.tut-arena .label .hl { padding: 3px; margin: 0 2px; background: transparent; transition: background-color 0.7s linear, color 0.7s linear; }
+.tut-arena .label .hl { padding: 3px; margin: 0 2px; background: transparent; transition: background-color 0.35s linear, color 0.35s linear; }
 .tut-arena .label .hl.on { color: #fff; background: var(--action); }
 
 /* The answer digit in the tutorial caption (e.g. the 9 in "392 TENS"). */
