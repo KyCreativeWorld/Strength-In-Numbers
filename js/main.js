@@ -78,7 +78,6 @@ function renderMenu() {
 // ---------- Game ----------
 
 const gameArea = document.getElementById("game-area");
-const answerInput = document.getElementById("answer");
 const overlay = document.getElementById("end-overlay");
 const quitOverlay = document.getElementById("quit-overlay");
 const levelNameEl = document.getElementById("game-level-name");
@@ -95,7 +94,6 @@ const game = new Game({
   heartsEl: document.getElementById("hearts"),
   remainingEl: document.getElementById("remaining"),
   scoreEl: document.getElementById("score"),
-  input: answerInput,
   onEnd(won, score) {
     document.getElementById("end-message").textContent = won ? "You win!" : "Oh no!";
     document.getElementById("end-sub").textContent = won
@@ -117,7 +115,6 @@ function setPlayerSprite(character) {
 
 const charOverlay = document.getElementById("char-overlay");
 const charactersEl = document.getElementById("characters");
-const charStartBtn = document.getElementById("char-start-btn");
 let selectedCharacterId = CHARACTERS[0].id;
 let characterShownAt = 0;
 const CHARACTER_KEY_DELAY_MS = 300; // stops a double-tap of a level's number from also picking a character
@@ -141,12 +138,7 @@ function renderCharacters() {
       span.textContent = text;
       btn.appendChild(span);
     }
-    btn.addEventListener("click", () => {
-      selectedCharacterId = character.id;
-      setPlayerSprite(character); // the player in the level changes to match
-      renderCharacters();
-      charactersEl.children[i].focus();
-    });
+    btn.addEventListener("click", () => chooseCharacter(character)); // same as pressing its number
     charactersEl.appendChild(btn);
   });
 }
@@ -197,84 +189,116 @@ function openDifficulty() {
   difficultyShownAt = performance.now();
 }
 
-// Start the level fresh at the chosen difficulty (after a quick reminder of how
-// multi-label monsters work, if this level has them).
+// Start the level fresh at the chosen difficulty, after its mini tutorial.
 function chooseDifficulty(difficulty) {
   selectedDifficulty = difficulty;
   diffOverlay.hidden = true;
   difficultyEl.textContent = difficulty.name;
   game.start(currentLevel, difficulty);
-  answerInput.focus();
-  if (currentLevel.labelsMax > 1) showMultiTip(currentLevel);
+  showLevelTip(currentLevel);
 }
 
-// ---------- Mini tutorial: multi-label monsters ----------
-// About 3.5 seconds, and any number skips it, so it doesn't drag for players who know it.
+// ---------- Mini tutorial at the start of every level ----------
+// One quick example of each kind of label in the level (its prompt, with the right numbers
+// glowing). A level with monsters that have several labels shows only how those work
+// instead (its label kinds have been seen in earlier levels). Any number
+// skips it, and "Play again" doesn't show it, so it doesn't drag for players who know it.
 
-const multiTip = document.getElementById("multi-tip");
-const multiTipCaption = document.getElementById("multi-tip-caption");
-const multiTipDemo = document.getElementById("multi-tip-demo");
-const multiTipArrow = document.getElementById("multi-tip-arrow");
-const multiTipLabels = document.getElementById("multi-tip-labels");
-const multiTipMonster = document.getElementById("multi-tip-monster");
-const MULTI_TIP_STEP_MS = 1400; // time on each label
-const MULTI_TIP_GO_MS = 700;    // time on "Go!"
-let multiTipTimers = [];
-let multiTipShownAt = 0;
+const levelTip = document.getElementById("level-tip");
+const levelTipCaption = document.getElementById("level-tip-caption");
+const levelTipDemo = document.getElementById("level-tip-demo");
+const levelTipArrow = document.getElementById("level-tip-arrow");
+const levelTipLabels = document.getElementById("level-tip-labels");
+const levelTipMonster = document.getElementById("level-tip-monster");
+const levelTipKeys = document.getElementById("level-tip-keys");
+const TIP_TYPE_MS = 1600;  // time on each kind of label
+const TIP_MULTI_MS = 1400; // time on each half of the multi-label example
+const TIP_GO_MS = 700;     // time on "Go!"
+let levelTipTimer = 0;
+let levelTipShownAt = 0;
 
-function renderMultiTipLabels(labels) {
-  multiTipLabels.replaceChildren(...labels.map((label, i) => {
+for (let n = 1; n <= 9; n++) {
+  const key = document.createElement("div");
+  key.className = "tut-key";
+  key.textContent = n;
+  levelTipKeys.appendChild(key);
+}
+
+function answersFor(label) {
+  const answers = [];
+  for (let n = 1; n <= 9; n++) if (checkLabel(label, n)) answers.push(n);
+  return answers;
+}
+
+function randomOf(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+// Show one frame of the tip: the caption, the monster with its labels (leftmost active),
+// the arrow over the leftmost label or not, and which keys glow.
+function showTipFrame({ caption, labels, arrow = false, glow = [] }) {
+  renderLabelContent(levelTipCaption, typeof caption === "string" ? { text: caption, parts: null } : caption);
+  levelTipLabels.replaceChildren(...labels.map((label, i) => {
     const span = document.createElement("span");
     span.className = i === 0 ? "label active" : "label";
     span.textContent = label.text;
     return span;
   }));
-  // Point the arrow at the leftmost (active) label.
-  const first = multiTipLabels.children[0];
-  multiTipArrow.style.left = `${multiTipLabels.offsetLeft + first.offsetLeft + first.offsetWidth / 2}px`;
+  levelTipArrow.hidden = !arrow;
+  if (arrow) {
+    const first = levelTipLabels.children[0];
+    levelTipArrow.style.left = `${levelTipLabels.offsetLeft + first.offsetLeft + first.offsetWidth / 2}px`;
+  }
+  [...levelTipKeys.children].forEach((key, i) => key.classList.toggle("glow", glow.includes(i + 1)));
 }
 
-function showMultiTip(level) {
+function showLevelTip(level) {
   game.pause(); // the monsters wait until the tip is over
-  // Two labels from this level's own rules (a different kind second, where it has one).
-  const first = level.rules[Math.floor(Math.random() * level.rules.length)];
-  const others = level.rules.filter((r) => r.type !== first.type);
-  const second = others.length ? others[Math.floor(Math.random() * others.length)] : first;
-  const labels = [makeLabel(first), makeLabel(second)];
+  const sprite = makeMonsterSprite(1);
+  levelTipMonster.replaceChildren(sprite);
+  const frames = [];
 
-  const sprite = makeMonsterSprite(2);
-  multiTipMonster.replaceChildren(sprite);
-  multiTipCaption.textContent = "Start with the LEFT label!";
-  multiTip.hidden = false;
-  multiTipShownAt = performance.now();
-  renderMultiTipLabels(labels);
+  // One example per kind of label (the first rule of each type), unless multi-label.
+  const seen = new Set();
+  for (const rule of level.labelsMax > 1 ? [] : level.rules) {
+    if (seen.has(rule.type)) continue;
+    seen.add(rule.type);
+    const label = makeLabel(rule);
+    frames.push({ ms: TIP_TYPE_MS, level: 1, caption: { text: label.prompt, parts: label.promptParts }, labels: [label], glow: answersFor(label) });
+  }
 
-  multiTipTimers = [
-    setTimeout(() => {
-      labels.shift(); // the left one is knocked off
-      renderMultiTipLabels(labels);
-      setMonsterSpriteLevel(sprite, 1);
-      game.flash(multiTipDemo, "zap");
-      multiTipCaption.textContent = "Then the next one!";
-    }, MULTI_TIP_STEP_MS),
-    setTimeout(() => { multiTipCaption.textContent = "Go!"; }, MULTI_TIP_STEP_MS * 2),
-    setTimeout(endMultiTip, MULTI_TIP_STEP_MS * 2 + MULTI_TIP_GO_MS),
-  ];
+  // Monsters with several labels: the leftmost first, then the next.
+  if (level.labelsMax > 1) {
+    const first = randomOf(level.rules);
+    const others = level.rules.filter((r) => r.type !== first.type);
+    const a = makeLabel(first);
+    const b = makeLabel(others.length ? randomOf(others) : first);
+    frames.push({ ms: TIP_MULTI_MS, level: 2, caption: "Start with the LEFT label!", labels: [a, b], arrow: true, glow: answersFor(a) });
+    frames.push({ ms: TIP_MULTI_MS, level: 1, zap: true, caption: "Then the next one!", labels: [b], arrow: true, glow: answersFor(b) });
+  }
+  frames.push({ ms: TIP_GO_MS, caption: "Go!", labels: [], glow: [] });
+
+  levelTip.hidden = false;
+  levelTipShownAt = performance.now();
+  const play = (i) => {
+    if (i >= frames.length) return endLevelTip();
+    const f = frames[i];
+    levelTipMonster.hidden = !f.labels.length;
+    if (f.level) setMonsterSpriteLevel(sprite, f.level);
+    showTipFrame(f);
+    if (f.zap) game.flash(levelTipDemo, "zap"); // the left label was just knocked off
+    levelTipTimer = setTimeout(() => play(i + 1), f.ms);
+  };
+  play(0);
 }
 
 // Close the tip; the level carries on unless it's being left (resume = false).
-function endMultiTip(resume = true) {
-  multiTipTimers.forEach(clearTimeout);
-  multiTipTimers = [];
-  if (multiTip.hidden) return;
-  multiTip.hidden = true;
-  if (resume) {
-    game.resume();
-    answerInput.focus();
-  }
+function endLevelTip(resume = true) {
+  clearTimeout(levelTipTimer);
+  if (levelTip.hidden) return;
+  levelTip.hidden = true;
+  if (resume) game.resume();
 }
-
-charStartBtn.addEventListener("click", () => chooseCharacter(selectedCharacter()));
 
 // Set up the level screen and start the level's game state.
 function openLevel(level) {
@@ -284,7 +308,7 @@ function openLevel(level) {
   quitOverlay.hidden = true;
   charOverlay.hidden = true;
   diffOverlay.hidden = true;
-  endMultiTip(false);
+  endLevelTip(false);
   difficultyEl.textContent = selectedDifficulty.name;
   setPlayerSprite(selectedCharacter());
   show("game");
@@ -294,7 +318,6 @@ function openLevel(level) {
 // Straight into a level with the character and difficulty already chosen (used by "Play again").
 function playLevel(level) {
   openLevel(level);
-  answerInput.focus();
 }
 
 // From the menu: the level opens at once, but the monsters wait (frozen) until the
@@ -313,7 +336,7 @@ function goToMenu() {
   quitOverlay.hidden = true;
   charOverlay.hidden = true;
   diffOverlay.hidden = true;
-  endMultiTip(false);
+  endLevelTip(false);
   show("menu");
 }
 
@@ -328,14 +351,12 @@ function openQuitPrompt() {
 function closeQuitPrompt() {
   quitOverlay.hidden = true;
   game.resume();
-  answerInput.focus();
 }
 
 // Keyboard: in the game every digit key is an answer (0 = ask to quit the level, then
 // 0 = quit / 1 = keep playing; on the score screen 1 = play again, 0 = menu);
 // on the menu, 1-9 enter levels 1-9 and 0 enters level 10 (clicking a level does the same), where 1, 2 choose a
 // character, then 1, 2, 3 choose EASY / MEDIUM / HARD and start (0 goes back a step).
-// Enter confirms the highlighted character.
 function handleDigit(digit) {
   noteActivity();
   if (tutorial.active) { // the tutorial normally catches keys first; this covers on-screen keyboards
@@ -353,10 +374,10 @@ function handleDigit(digit) {
       if (performance.now() - difficultyShownAt < CHARACTER_KEY_DELAY_MS) return;
       if (digit === 0) backToCharacters();
       else if (DIFFICULTIES[digit - 1]) chooseDifficulty(DIFFICULTIES[digit - 1]);
-    } else if (!multiTip.hidden) {
-      // Multi-label tip: any number skips it (and isn't counted as an answer).
-      if (performance.now() - multiTipShownAt < CHARACTER_KEY_DELAY_MS) return; // not the difficulty key again
-      endMultiTip();
+    } else if (!levelTip.hidden) {
+      // Mini tutorial: any number skips it (and isn't counted as an answer).
+      if (performance.now() - levelTipShownAt < CHARACTER_KEY_DELAY_MS) return; // not the difficulty key again
+      endLevelTip();
     } else if (!quitOverlay.hidden) {
       // Quit prompt: 0 = quit, 1 = keep playing. Other numbers are ignored.
       if (digit === 1) closeQuitPrompt();
@@ -380,24 +401,9 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (screens.game.hidden && screens.menu.hidden) return; // editor screens need normal typing
   if (/^[0-9]$/.test(e.key)) {
-    e.preventDefault(); // keep the digit out of the answer box; handled here instead
+    e.preventDefault(); // handled here, not by whatever has focus
     if (!e.repeat) handleDigit(Number(e.key));
-  } else if (e.key === "Enter" && !(e.target.closest && e.target.closest("button"))) {
-    if (!screens.game.hidden && !charOverlay.hidden) charStartBtn.click();
   }
-});
-
-// On-screen keyboards often don't report digit keys through keydown, so also read the
-// answer box: the last character typed is the answer.
-answerInput.addEventListener("input", () => {
-  const digit = answerInput.value.slice(-1);
-  answerInput.value = "";
-  if (/^[0-9]$/.test(digit)) handleDigit(Number(digit));
-});
-
-// Clicking anywhere in the play area puts the cursor back in the answer box.
-gameArea.addEventListener("click", () => {
-  if (overlay.hidden) answerInput.focus();
 });
 
 document.getElementById("quit-btn").addEventListener("click", goToMenu);

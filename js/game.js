@@ -25,14 +25,13 @@ const DIFFICULTIES = [
 ];
 
 class Game {
-  constructor({ area, monstersEl, shotsEl, heartsEl, remainingEl, scoreEl, input, onEnd }) {
+  constructor({ area, monstersEl, shotsEl, heartsEl, remainingEl, scoreEl, onEnd }) {
     this.area = area;
     this.monstersEl = monstersEl;
     this.shotsEl = shotsEl;
     this.heartsEl = heartsEl;
     this.remainingEl = remainingEl;
     this.scoreEl = scoreEl;
-    this.input = input;
     this.onEnd = onEnd;
     this.running = false;
     this.raf = 0;
@@ -55,7 +54,6 @@ class Game {
     this.spawnTimer = 0.5;
     this.monstersEl.innerHTML = "";
     this.shotsEl.innerHTML = "";
-    this.input.value = "";
     this.updateHud();
     this.running = true;
     this.last = performance.now();
@@ -266,8 +264,6 @@ class Game {
       this.fireShot(n, m, defeated); // a defeated monster keeps its last label until this lands
     }
     if (!hits) this.missShot(n);
-    this.input.value = hits ? "" : String(n); // a hit flies off to the monster; a miss stays in the box
-    this.flash(this.input, hits ? "hit" : "miss");
   }
 
   // The earlier a monster is defeated (the less of its walk it has covered), the more points.

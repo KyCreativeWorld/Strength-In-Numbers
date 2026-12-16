@@ -43,7 +43,6 @@
           <h2>Choose your character</h2>
           <div id="characters" class="levels" role="radiogroup" aria-label="Characters"></div>
           <p class="char-hint">Press a character's number to play (0 = back)</p>
-          <button id="char-start-btn" class="start-btn" type="button">Start!</button>
         </div>
 
         <!-- After the character: how hard the level plays. The level still waits. -->
@@ -53,14 +52,15 @@
           <p class="char-hint">Press a number to play (0 = back)</p>
         </div>
 
-        <!-- A few seconds' reminder, at the start of levels with multi-label monsters -->
-        <div id="multi-tip" class="overlay multi-tip" hidden>
-          <h2 id="multi-tip-caption"></h2>
-          <div id="multi-tip-demo" class="multi-tip-demo">
-            <span id="multi-tip-arrow" class="multi-tip-arrow" aria-hidden="true">&#9660;</span>
-            <div id="multi-tip-labels" class="labels"></div>
-            <div id="multi-tip-monster"></div>
+        <!-- A few seconds' reminder of the level's labels, before it starts -->
+        <div id="level-tip" class="overlay level-tip" hidden>
+          <h2 id="level-tip-caption"></h2>
+          <div id="level-tip-demo" class="level-tip-demo">
+            <span id="level-tip-arrow" class="level-tip-arrow" aria-hidden="true" hidden>&#9660;</span>
+            <div id="level-tip-labels" class="labels"></div>
+            <div id="level-tip-monster"></div>
           </div>
+          <div id="level-tip-keys" class="level-tip-keys" aria-hidden="true"></div>
           <p class="char-hint">Press any number to skip</p>
         </div>
 
@@ -85,10 +85,7 @@
         </div>
       </div>
 
-      <div class="answer-box">
-        <label for="answer" class="answer-hint">Press a number key (0 = quit)</label>
-        <input id="answer" class="answer" type="text" inputmode="numeric" autocomplete="off">
-      </div>
+      <p class="answer-hint">Press a number key (0 = quit)</p>
     </section>
 
     <!-- Level list -->
