@@ -457,6 +457,7 @@ img.sprite, .level img.sprite { width: 64px; height: 64px; }
 .level-tip-demo { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 1.6rem; }
 .level-tip-demo .labels { position: static; transform: none; margin-bottom: 10px; font-size: 1.4rem; }
 .level-tip-demo .label { font-size: 0.8rem; padding: 7px 8px; }
+.level-tip-demo .label .hl { color: #fff; background: var(--action); padding: 3px; margin: 0 2px; }
 .level-tip-demo .sprite { width: 96px; height: 96px; }
 .level-tip-demo.zap .sprite { animation: zap 0.3s steps(2); }
 .level-tip-demo { min-height: 150px; }

@@ -211,9 +211,9 @@ const levelTipArrow = document.getElementById("level-tip-arrow");
 const levelTipLabels = document.getElementById("level-tip-labels");
 const levelTipMonster = document.getElementById("level-tip-monster");
 const levelTipKeys = document.getElementById("level-tip-keys");
-const TIP_TYPE_MS = 3200;  // time on each kind of label
-const TIP_MULTI_MS = 2800; // time on each half of the multi-label example
-const TIP_GO_MS = 700;     // time on "Go!"
+const TIP_TYPE_MS = 6200;  // time on each kind of label
+const TIP_MULTI_MS = 4800; // time on each half of the multi-label example
+const TIP_GO_MS = 1000;     // time on "Go!"
 let levelTipTimer = 0;
 let levelTipShownAt = 0;
 
@@ -235,19 +235,26 @@ function randomOf(list) {
 }
 
 // Show one frame of the tip: the caption, the monster with its labels (leftmost active),
-// the arrow over the leftmost label or not, and which keys glow.
-function showTipFrame({ caption, labels, arrow = false, glow = [] }) {
+// the arrow (over the leftmost label, or over its answer digit with digit: true) or not,
+// and which keys glow.
+function showTipFrame({ caption, labels, arrow = false, digit = false, glow = [] }) {
   renderLabelContent(levelTipCaption, typeof caption === "string" ? { text: caption, parts: null } : caption);
   levelTipLabels.replaceChildren(...labels.map((label, i) => {
     const span = document.createElement("span");
     span.className = i === 0 ? "label active" : "label";
-    span.textContent = label.text;
+    if (i === 0 && digit) renderLabelContent(span, label); // marks the answer digit
+    else span.textContent = label.text;
     return span;
   }));
   levelTipArrow.hidden = !arrow;
   if (arrow) {
     const first = levelTipLabels.children[0];
-    levelTipArrow.style.left = `${levelTipLabels.offsetLeft + first.offsetLeft + first.offsetWidth / 2}px`;
+    const target = (digit && first.querySelector(".hl")) || first;
+    // Measured on screen, then undone by the screen's scale, as the arrow's left is unscaled.
+    const demo = levelTipDemo.getBoundingClientRect();
+    const r = target.getBoundingClientRect();
+    const k = demo.width / levelTipDemo.offsetWidth;
+    levelTipArrow.style.left = `${(r.left + r.width / 2 - demo.left) / k}px`;
   }
   [...levelTipKeys.children].forEach((key, i) => key.classList.toggle("glow", glow.includes(i + 1)));
 }
@@ -264,7 +271,8 @@ function showLevelTip(level) {
     if (seen.has(rule.type)) continue;
     seen.add(rule.type);
     const label = makeLabel(rule);
-    frames.push({ ms: TIP_TYPE_MS, level: 1, caption: { text: label.prompt, parts: label.promptParts }, labels: [label], glow: answersFor(label) });
+    const place = !!label.parts; // ONES / TENS / HUNDREDS: point at and mark the answer digit
+    frames.push({ ms: TIP_TYPE_MS, level: 1, caption: { text: label.prompt, parts: label.promptParts }, labels: [label], arrow: place, digit: place, glow: answersFor(label) });
   }
 
   // Monsters with several labels: the leftmost first, then the next.
