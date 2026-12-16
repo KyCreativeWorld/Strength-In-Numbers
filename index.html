@@ -53,6 +53,17 @@
           <p class="char-hint">Press a number to play (0 = back)</p>
         </div>
 
+        <!-- A few seconds' reminder, at the start of levels with multi-label monsters -->
+        <div id="multi-tip" class="overlay multi-tip" hidden>
+          <h2 id="multi-tip-caption"></h2>
+          <div id="multi-tip-demo" class="multi-tip-demo">
+            <span id="multi-tip-arrow" class="multi-tip-arrow" aria-hidden="true">&#9660;</span>
+            <div id="multi-tip-labels" class="labels"></div>
+            <div id="multi-tip-monster"></div>
+          </div>
+          <p class="char-hint">Press any number to skip</p>
+        </div>
+
         <div id="quit-overlay" class="overlay" hidden>
           <h2>Quit level?</h2>
           <p>Your score will be lost.</p>

@@ -1,18 +1,21 @@
 // The tutorial: a looping, hands-free demo of how to play. A monster walks in and stops,
 // a pixel hand points at its label, then at a number pad whose matching numbers glow,
-// then slowly presses one of them. It runs through EVEN, ODD, TENS, MORE and LESS, then
-// starts over until the player presses a key.
+// then slowly presses one of them. It runs through EVEN, ODD, TENS, MORE and LESS, then a
+// monster with several labels (cleared one at a time, leftmost first), then starts over
+// until the player presses a key.
 //
 // This file only draws the demo. main.js decides when to start it (after a period with
 // no number presses) and what happens when it ends (see the onExit callback).
 
-// Label demonstrated in each step, in order. Ranges are chosen so the label reads clearly.
+// Label(s) demonstrated in each step, in order. Ranges are chosen so the label reads clearly.
+// A step with `rules` shows one monster with several labels, cleared left to right.
 const TUTORIAL_STEPS = [
   { rule: { type: "even" } },
   { rule: { type: "odd" } },
   { rule: { type: "tensPlace", min: 100, max: 999 } },
   { rule: { type: "moreThan", min: 3, max: 6 } },
   { rule: { type: "lessThan", min: 4, max: 7 } },
+  { rules: [{ type: "odd" }, { type: "moreThan", min: 3, max: 6 }, { type: "even" }] },
 ];
 
 // Timings in milliseconds. Everything is deliberately slow.
@@ -26,6 +29,7 @@ const TUT_TO_KEY_MS = 1000;    // hand moves over the key it will press
 const TUT_PRESS_MS = 800;      // the press itself (finger comes down)
 const TUT_FLY_MS = 450;        // the pressed number flies at the monster
 const TUT_AFTER_PRESS_MS = 700;
+const TUT_NEXT_LABEL_MS = 1200; // pause after one of several labels is knocked off
 
 const TUT_FILL = 0.92; // the tutorial is scaled to fill this much of the screen
 const TUT_MAX_SCALE = 2.5;
@@ -187,12 +191,20 @@ class Tutorial {
     shot.remove();
   }
 
+  // Show the labels on the tutorial monster: plain text (the tutorial marks the answer digit
+  // in the caption instead), with only the leftmost one active.
+  _renderLabels(el, labels) {
+    el.replaceChildren(...labels.map((label, i) => {
+      const span = document.createElement("span");
+      span.className = i === 0 ? "label active" : "label";
+      span.textContent = label.text;
+      return span;
+    }));
+  }
+
   async _playStep(step, index) {
-    const label = makeLabel(step.rule);
-    const answers = [];
-    for (let n = 1; n <= 9; n++) if (checkLabel(label, n)) answers.push(n);
-    const digit = answers[Math.floor(Math.random() * answers.length)];
-    const keyEl = this.keys[digit];
+    const labels = (step.rules || [step.rule]).map(makeLabel);
+    const multi = labels.length > 1;
 
     // 1. A monster walks in from alternating sides and stops beside the player.
     const fromLeft = index % 2 === 0;
@@ -202,60 +214,80 @@ class Tutorial {
 
     const monster = document.createElement("div");
     monster.className = "monster";
-    const labels = document.createElement("div");
-    labels.className = "labels";
-    const labelEl = document.createElement("span");
-    labelEl.className = "label active";
-    labelEl.textContent = label.text; // plain here: the tutorial marks the answer digit in the caption instead
-    labels.appendChild(labelEl);
-    monster.append(labels, makeMonsterSprite());
+    const labelsEl = document.createElement("div");
+    labelsEl.className = "labels";
+    this._renderLabels(labelsEl, labels);
+    const sprite = makeMonsterSprite(labels.length);
+    monster.append(labelsEl, sprite);
     monster.style.transition = "none";
     monster.style.left = `${fromLeft ? -60 : w + 60}px`;
     monster.style.top = `${y}px`;
     this.arena.appendChild(monster);
 
-    this._setCaption("A monster is coming!");
+    this._setCaption(multi ? `This monster has ${labels.length} labels!` : "A monster is coming!");
     void monster.offsetWidth;
     monster.style.transition = `left ${TUT_WALK_MS}ms linear`;
     const stopX = w / 2 + (fromLeft ? -reach : reach);
     monster.style.left = `${stopX}px`;
     await this._wait(TUT_WALK_MS + TUT_AFTER_WALK_MS);
 
-    // 2. The hand points at the label. The matching numbers start to glow.
-    const atLabel = this._pointOf(labelEl, -4);
-    this._handAppear(atLabel.x, atLabel.y - 100);
-    void this.hand.offsetWidth;
-    this._handTo(atLabel.x, atLabel.y, TUT_TO_LABEL_MS);
-    await this._wait(TUT_TO_LABEL_MS);
-    this._setCaption("Look at the label!");
-    this._glow(answers);
-    await this._wait(TUT_AT_LABEL_MS);
+    // Then each label in turn, always the leftmost one left.
+    for (let i = 0; labels.length; i++) {
+      const label = labels[0];
+      const answers = [];
+      for (let n = 1; n <= 9; n++) if (checkLabel(label, n)) answers.push(n);
+      const digit = answers[Math.floor(Math.random() * answers.length)];
+      const keyEl = this.keys[digit];
 
-    // 3. The hand points at the number pad.
-    const atPad = this._pointOf(this.pad, -8);
-    this._handTo(atPad.x, atPad.y, TUT_TO_PAD_MS);
-    this._setCaption({ text: label.prompt, parts: label.promptParts });
-    await this._wait(TUT_TO_PAD_MS + TUT_AT_PAD_MS);
+      // 2. The hand points at the (leftmost) label. The matching numbers start to glow.
+      const atLabel = this._pointOf(labelsEl.children[0], -4);
+      if (i === 0) {
+        this._handAppear(atLabel.x, atLabel.y - 100);
+        void this.hand.offsetWidth;
+      }
+      this._handTo(atLabel.x, atLabel.y, TUT_TO_LABEL_MS);
+      await this._wait(TUT_TO_LABEL_MS);
+      this._setCaption(!multi ? "Look at the label!" : i === 0 ? "Start with the LEFT label!" : "Now the next label!");
+      this._glow(answers);
+      await this._wait(TUT_AT_LABEL_MS);
 
-    // 4. It moves over one glowing key and slowly presses it. The glow stops, the monster is gone.
-    const overKey = this._pointOf(keyEl, -4);
-    this._handTo(overKey.x, overKey.y, TUT_TO_KEY_MS);
-    await this._wait(TUT_TO_KEY_MS + 400);
-    const onKey = this._pointOf(keyEl, keyEl.offsetHeight / 2);
-    this._handTo(onKey.x, onKey.y, TUT_PRESS_MS);
-    await this._wait(TUT_PRESS_MS);
-    keyEl.classList.add("pressed");
-    this._glow([]);
-    await this._flyNumber(digit, stopX, y);
-    monster.classList.add("pop");
-    this._setCaption("Nice!");
-    await this._wait(TUT_AFTER_PRESS_MS);
+      // 3. The hand points at the number pad.
+      const atPad = this._pointOf(this.pad, -8);
+      this._handTo(atPad.x, atPad.y, TUT_TO_PAD_MS);
+      this._setCaption({ text: label.prompt, parts: label.promptParts });
+      await this._wait(TUT_TO_PAD_MS + TUT_AT_PAD_MS);
 
-    // 5. The hand lifts away and fades out before the next label.
-    this._handTo(overKey.x, overKey.y - 20, 500);
-    this.hand.style.opacity = "0";
-    await this._wait(900);
-    keyEl.classList.remove("pressed");
+      // 4. It moves over one glowing key and slowly presses it. The glow stops and the
+      // number flies at the monster: it knocks off the label, or the monster is gone.
+      const overKey = this._pointOf(keyEl, -4);
+      this._handTo(overKey.x, overKey.y, TUT_TO_KEY_MS);
+      await this._wait(TUT_TO_KEY_MS + 400);
+      const onKey = this._pointOf(keyEl, keyEl.offsetHeight / 2);
+      this._handTo(onKey.x, onKey.y, TUT_PRESS_MS);
+      await this._wait(TUT_PRESS_MS);
+      keyEl.classList.add("pressed");
+      this._glow([]);
+      await this._flyNumber(digit, stopX, y);
+      labels.shift();
+      if (labels.length) {
+        this._renderLabels(labelsEl, labels);
+        setMonsterSpriteLevel(sprite, labels.length); // a weaker-looking monster, as in the game
+        monster.classList.remove("zap");
+        void monster.offsetWidth; // restart the flash
+        monster.classList.add("zap");
+        this._setCaption("One label down!");
+      } else {
+        monster.classList.add("pop");
+        this._setCaption("Nice!");
+      }
+      await this._wait(labels.length ? TUT_NEXT_LABEL_MS : TUT_AFTER_PRESS_MS);
+
+      // 5. The hand lifts off the key (and fades out once the monster is gone).
+      this._handTo(overKey.x, overKey.y - 20, 500);
+      if (!labels.length) this.hand.style.opacity = "0";
+      await this._wait(labels.length ? 500 : 900);
+      keyEl.classList.remove("pressed");
+    }
     monster.remove();
   }
 }

@@ -197,13 +197,81 @@ function openDifficulty() {
   difficultyShownAt = performance.now();
 }
 
-// Start the level fresh at the chosen difficulty.
+// Start the level fresh at the chosen difficulty (after a quick reminder of how
+// multi-label monsters work, if this level has them).
 function chooseDifficulty(difficulty) {
   selectedDifficulty = difficulty;
   diffOverlay.hidden = true;
   difficultyEl.textContent = difficulty.name;
   game.start(currentLevel, difficulty);
   answerInput.focus();
+  if (currentLevel.labelsMax > 1) showMultiTip(currentLevel);
+}
+
+// ---------- Mini tutorial: multi-label monsters ----------
+// About 3.5 seconds, and any number skips it, so it doesn't drag for players who know it.
+
+const multiTip = document.getElementById("multi-tip");
+const multiTipCaption = document.getElementById("multi-tip-caption");
+const multiTipDemo = document.getElementById("multi-tip-demo");
+const multiTipArrow = document.getElementById("multi-tip-arrow");
+const multiTipLabels = document.getElementById("multi-tip-labels");
+const multiTipMonster = document.getElementById("multi-tip-monster");
+const MULTI_TIP_STEP_MS = 1400; // time on each label
+const MULTI_TIP_GO_MS = 700;    // time on "Go!"
+let multiTipTimers = [];
+let multiTipShownAt = 0;
+
+function renderMultiTipLabels(labels) {
+  multiTipLabels.replaceChildren(...labels.map((label, i) => {
+    const span = document.createElement("span");
+    span.className = i === 0 ? "label active" : "label";
+    span.textContent = label.text;
+    return span;
+  }));
+  // Point the arrow at the leftmost (active) label.
+  const first = multiTipLabels.children[0];
+  multiTipArrow.style.left = `${multiTipLabels.offsetLeft + first.offsetLeft + first.offsetWidth / 2}px`;
+}
+
+function showMultiTip(level) {
+  game.pause(); // the monsters wait until the tip is over
+  // Two labels from this level's own rules (a different kind second, where it has one).
+  const first = level.rules[Math.floor(Math.random() * level.rules.length)];
+  const others = level.rules.filter((r) => r.type !== first.type);
+  const second = others.length ? others[Math.floor(Math.random() * others.length)] : first;
+  const labels = [makeLabel(first), makeLabel(second)];
+
+  const sprite = makeMonsterSprite(2);
+  multiTipMonster.replaceChildren(sprite);
+  multiTipCaption.textContent = "Start with the LEFT label!";
+  multiTip.hidden = false;
+  multiTipShownAt = performance.now();
+  renderMultiTipLabels(labels);
+
+  multiTipTimers = [
+    setTimeout(() => {
+      labels.shift(); // the left one is knocked off
+      renderMultiTipLabels(labels);
+      setMonsterSpriteLevel(sprite, 1);
+      game.flash(multiTipDemo, "zap");
+      multiTipCaption.textContent = "Then the next one!";
+    }, MULTI_TIP_STEP_MS),
+    setTimeout(() => { multiTipCaption.textContent = "Go!"; }, MULTI_TIP_STEP_MS * 2),
+    setTimeout(endMultiTip, MULTI_TIP_STEP_MS * 2 + MULTI_TIP_GO_MS),
+  ];
+}
+
+// Close the tip; the level carries on unless it's being left (resume = false).
+function endMultiTip(resume = true) {
+  multiTipTimers.forEach(clearTimeout);
+  multiTipTimers = [];
+  if (multiTip.hidden) return;
+  multiTip.hidden = true;
+  if (resume) {
+    game.resume();
+    answerInput.focus();
+  }
 }
 
 charStartBtn.addEventListener("click", () => chooseCharacter(selectedCharacter()));
@@ -216,6 +284,7 @@ function openLevel(level) {
   quitOverlay.hidden = true;
   charOverlay.hidden = true;
   diffOverlay.hidden = true;
+  endMultiTip(false);
   difficultyEl.textContent = selectedDifficulty.name;
   setPlayerSprite(selectedCharacter());
   show("game");
@@ -244,6 +313,7 @@ function goToMenu() {
   quitOverlay.hidden = true;
   charOverlay.hidden = true;
   diffOverlay.hidden = true;
+  endMultiTip(false);
   show("menu");
 }
 
@@ -283,6 +353,10 @@ function handleDigit(digit) {
       if (performance.now() - difficultyShownAt < CHARACTER_KEY_DELAY_MS) return;
       if (digit === 0) backToCharacters();
       else if (DIFFICULTIES[digit - 1]) chooseDifficulty(DIFFICULTIES[digit - 1]);
+    } else if (!multiTip.hidden) {
+      // Multi-label tip: any number skips it (and isn't counted as an answer).
+      if (performance.now() - multiTipShownAt < CHARACTER_KEY_DELAY_MS) return; // not the difficulty key again
+      endMultiTip();
     } else if (!quitOverlay.hidden) {
       // Quit prompt: 0 = quit, 1 = keep playing. Other numbers are ignored.
       if (digit === 1) closeQuitPrompt();

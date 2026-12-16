@@ -490,6 +490,20 @@ img.sprite, .level img.sprite { width: 64px; height: 64px; }
 .char-overlay .level .name { margin-bottom: 0; }
 #difficulties .level { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
 .char-overlay .level .desc { margin-top: 0.6rem; font-size: 0.5rem; line-height: 1.6; color: var(--muted); }
+/* Mini tutorial at the start of levels with multi-label monsters */
+.multi-tip h2 { font-size: 1.1rem; color: var(--line-hi); text-shadow: none; margin: 0 0 1.5rem; }
+.multi-tip-demo { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 1.6rem; }
+.multi-tip-demo .labels { position: static; transform: none; margin-bottom: 10px; font-size: 1.4rem; }
+.multi-tip-demo .label { font-size: 0.8rem; padding: 7px 8px; }
+.multi-tip-demo .sprite { width: 96px; height: 96px; }
+.multi-tip-demo.zap .sprite { animation: zap 0.3s steps(2); }
+.multi-tip-arrow {
+  position: absolute; top: 0; transform: translateX(-50%);
+  color: var(--accent); font-size: 1rem; line-height: 1;
+  transition: left 0.3s steps(3);
+  animation: tip-bob 0.6s steps(2) infinite;
+}
+@keyframes tip-bob { 50% { margin-top: 4px; } }
 .hud-difficulty { color: var(--muted); font-size: 0.6rem; }
 .char-hint { margin: 1.25rem 0 0 !important; font-size: 0.55rem !important; color: var(--muted); }
 .char-overlay .start-btn { margin-top: 1.25rem; font-size: 1.1rem; padding: 0.6rem 1.8rem; }
