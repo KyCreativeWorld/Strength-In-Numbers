@@ -12,34 +12,40 @@
 //   valid  - optional. Rejects param values that can't be answered (e.g. 105 TENS,
 //            because the answer would be 0).
 //   label  - text shown above the monster
+//   prompt - instruction shown in the tutorial, e.g. "Press an ODD number!"
 //   check  - returns true if the typed digit n satisfies the label
 const RULE_TYPES = {
   odd: {
     name: "Odd",
     label: () => "ODD",
+    prompt: () => "Press an ODD number!",
     check: (n) => n % 2 === 1,
   },
   even: {
     name: "Even",
     label: () => "EVEN",
+    prompt: () => "Press an EVEN number!",
     check: (n) => n % 2 === 0,
   },
   moreThan: {
     name: "More than",
     param: { min: 1, max: 8, default: [1, 8] },
     label: (p) => `MORE THAN ${p}`,
+    prompt: (p) => `Press a number larger THAN ${p}!`,
     check: (n, p) => n > p,
   },
   lessThan: {
     name: "Less than",
     param: { min: 2, max: 10, default: [2, 10] },
     label: (p) => `LESS THAN ${p}`,
+    prompt: (p) => `Press a number smaller THAN ${p}!`,
     check: (n, p) => n < p,
   },
   multipleOf: {
     name: "Multiple of",
     param: { min: 2, max: 9, default: [2, 5] },
     label: (p) => `MULTIPLE OF ${p}`,
+    prompt: (p) => `Press a MULTIPLE OF ${p}!`,
     check: (n, p) => n % p === 0,
   },
   // Place value: the label shows a number, and the answer is its digit in that place
@@ -49,6 +55,7 @@ const RULE_TYPES = {
     param: { min: 10, max: 9999, default: [10, 999] },
     valid: (p) => placeDigit(p, 1) !== 0,
     label: (p) => `${p} ONES`,
+    prompt: (p) => `Press the ONES digit of ${p}!`,
     check: (n, p) => n === placeDigit(p, 1),
   },
   tensPlace: {
@@ -56,6 +63,7 @@ const RULE_TYPES = {
     param: { min: 10, max: 9999, default: [10, 999] },
     valid: (p) => placeDigit(p, 10) !== 0,
     label: (p) => `${p} TENS`,
+    prompt: (p) => `Press the TENS digit of ${p}!`,
     check: (n, p) => n === placeDigit(p, 10),
   },
   hundredsPlace: {
@@ -63,6 +71,7 @@ const RULE_TYPES = {
     param: { min: 100, max: 9999, default: [100, 999] },
     valid: (p) => placeDigit(p, 100) !== 0,
     label: (p) => `${p} HUNDREDS`,
+    prompt: (p) => `Press the HUNDREDS digit of ${p}!`,
     check: (n, p) => n === placeDigit(p, 100),
   },
 };
@@ -100,7 +109,7 @@ function pickParam(def, min, max) {
 function makeLabel(rule) {
   const def = RULE_TYPES[rule.type];
   const p = def.param ? pickParam(def, rule.min, rule.max) : null;
-  return { type: rule.type, p, text: def.label(p) };
+  return { type: rule.type, p, text: def.label(p), prompt: def.prompt(p) };
 }
 
 function checkLabel(label, n) {

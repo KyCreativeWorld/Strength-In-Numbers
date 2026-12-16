@@ -1,13 +1,18 @@
 // Sprites. Placeholder pixel art is drawn from the grids below until real art is added.
 //
 // To use your own pixel art, put the image files in an img/ folder and list them here:
-//   SPRITE_IMAGES.player = "img/hero.png";
-//   SPRITE_IMAGES.monsters = ["img/slime.png", "img/ghost.png"];
-// Each monster picks one image at random.
+//   SPRITE_IMAGES.monsters = ["img/slime.png", "img/ghost.png"];   (each monster picks one at random)
+//   CHARACTERS[0].image = "img/hero1.png";                         (one image per playable character)
 const SPRITE_IMAGES = {
-  player: null,
   monsters: [],
 };
+
+// The playable characters shown on the character selection screen, in order (keys 1, 2, ...).
+// Until there is art, each is the placeholder hero in different colors (palette) with `image` unset.
+const CHARACTERS = [
+  { id: "sky", name: "Sky", image: null, palette: { H: "#ffd166", S: "#f5c9a0", K: "#14121f", B: "#4fa3ff", L: "#5b52a0" } },
+  { id: "ember", name: "Ember", image: null, palette: { H: "#7a4a2b", S: "#d9a074", K: "#14121f", B: "#ff6b6b", L: "#5b52a0" } },
+];
 
 const SPRITE_SCALE = 5; // screen pixels per art pixel for the placeholders
 
@@ -84,13 +89,11 @@ function imageSprite(src) {
   return img;
 }
 
-function makePlayerSprite() {
-  if (SPRITE_IMAGES.player) return imageSprite(SPRITE_IMAGES.player);
+function makePlayerSprite(character = CHARACTERS[0]) {
+  if (character.image) return imageSprite(character.image);
   const el = document.createElement("div");
   el.className = "sprite";
-  el.innerHTML = pixelSVG(PIXEL_ART.player, {
-    H: "#ffd166", S: "#f5c9a0", K: "#14121f", B: "#4fa3ff", L: "#5b52a0",
-  }, SPRITE_SCALE);
+  el.innerHTML = pixelSVG(PIXEL_ART.player, character.palette, SPRITE_SCALE);
   return el;
 }
 

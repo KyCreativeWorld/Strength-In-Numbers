@@ -161,6 +161,7 @@ input:focus-visible { outline: var(--px) dashed var(--accent); outline-offset: 6
   font-size: 0.7rem;
 }
 .hud-name { flex: 1; text-align: left; color: var(--accent); }
+.hud-score { color: #fff; }
 .hearts { display: flex; gap: 6px; }
 .hearts svg { display: block; }
 
@@ -357,6 +358,16 @@ input:focus-visible { outline: var(--px) dashed var(--accent); outline-offset: 6
   background: var(--bg);
   overflow: auto;
 }
+.tut-badge {
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 1.25rem;
+  font-size: 1rem;
+  color: #fff;
+  background: var(--action);
+  box-shadow:
+    0 -4px 0 0 #fff, 0 4px 0 0 #fff, -4px 0 0 0 #fff, 4px 0 0 0 #fff,
+    0 8px 0 0 var(--action-dark);
+}
 .tut-title { margin: 0 0 1rem; font-size: 1.25rem; color: var(--accent); }
 .tut-caption { margin: 0; min-height: 1.6em; font-size: 0.8rem; }
 .tut-hint { margin: 2rem 0 0; font-size: 0.7rem; color: var(--muted); animation: blink 1.2s steps(2) infinite; }
@@ -435,3 +446,28 @@ input:focus-visible { outline: var(--px) dashed var(--accent); outline-offset: 6
 @keyframes shot-miss {
   to { transform: translate(-50%, calc(-50% - 40px)); opacity: 0; }
 }
+
+/* Points popup: fades in quickly, then floats up slightly while fading out more slowly. */
+.points {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--good);
+  text-shadow: 3px 3px 0 var(--bg);
+  pointer-events: none;
+  animation: points-float 1.3s ease-out forwards;
+}
+@keyframes points-float {
+  0%   { opacity: 0; transform: translate(-50%, -50%); }
+  12%  { opacity: 1; transform: translate(-50%, -50%); }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% - 28px)); }
+}
+
+.menu-hint { margin: -0.75rem 0 1.5rem; font-size: 0.6rem; color: var(--muted); }
+
+/* ---------- Character selection ---------- */
+.characters { grid-template-columns: repeat(2, minmax(150px, 220px)); justify-content: center; }
+.level .sprite { width: max-content; margin: 0 auto 0.9rem; }
+#char-level-name { margin: 0.75rem 0 2rem; }
+.characters + .menu-hint { margin: 1.75rem 0 0; }

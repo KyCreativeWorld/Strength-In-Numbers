@@ -213,7 +213,7 @@ class Tutorial {
     // 3. The hand points at the number pad.
     const atPad = this._pointOf(this.pad, -8);
     this._handTo(atPad.x, atPad.y, TUT_TO_PAD_MS);
-    this._setCaption("Press a glowing number!");
+    this._setCaption(label.prompt);
     await this._wait(TUT_TO_PAD_MS + TUT_AT_PAD_MS);
 
     // 4. It moves over one glowing key and slowly presses it. The glow stops, the monster is gone.

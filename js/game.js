@@ -11,14 +11,16 @@ const SHOT_HEAD_OFFSET = 48; // px above the player's center where a typed numbe
 const SHOT_HOLD = 0.12;      // seconds a number hovers over the player's head before it flies
 const SHOT_MIN_FLIGHT = 0.22; // seconds; flight time grows with distance up to the max
 const SHOT_MAX_FLIGHT = 0.52;
+const END_DELAY = 0.9;       // seconds after the last monster is gone before the level ends (lets the final points show)
 
 class Game {
-  constructor({ area, monstersEl, shotsEl, heartsEl, remainingEl, input, onEnd }) {
+  constructor({ area, monstersEl, shotsEl, heartsEl, remainingEl, scoreEl, input, onEnd }) {
     this.area = area;
     this.monstersEl = monstersEl;
     this.shotsEl = shotsEl;
     this.heartsEl = heartsEl;
     this.remainingEl = remainingEl;
+    this.scoreEl = scoreEl;
     this.input = input;
     this.onEnd = onEnd;
     this.running = false;
@@ -33,6 +35,7 @@ class Game {
     this.spawned = 0;
     this.resolved = 0; // monsters defeated or that reached the player
     this.score = 0;
+    this.endDelay = END_DELAY;
     this.monsters = [];
     this.shots = []; // numbers in flight
     this.spawnTimer = 0.5;
@@ -103,10 +106,14 @@ class Game {
 
     this.moveShots(dt);
 
-    // Win once every monster is resolved and the last numbers have landed.
+    // Win once every monster is resolved and the last numbers have landed (after a short
+    // pause so the last points popup can be seen).
     if (this.resolved >= this.level.monsterCount && !this.shots.length) {
-      this.end(true);
-      return;
+      this.endDelay -= dt;
+      if (this.endDelay <= 0) {
+        this.end(true);
+        return;
+      }
     }
     this.raf = requestAnimationFrame(this.tick);
   }
@@ -129,8 +136,23 @@ class Game {
   // The hit shows when the number arrives: a flash, or the monster popping if it was defeated.
   landShot(s) {
     s.el.remove();
-    if (s.defeated) this.removeLater(s.m, "pop");
-    else this.flash(s.m.el, "zap");
+    if (s.defeated) {
+      this.removeLater(s.m, "pop");
+      this.showPoints(s.m);
+    } else {
+      this.flash(s.m.el, "zap");
+    }
+  }
+
+  // "+50" fades in where the monster was, then floats up as it slowly fades away.
+  showPoints(m) {
+    const el = document.createElement("div");
+    el.className = "points";
+    el.textContent = `+${m.points}`;
+    el.style.left = `${m.x}px`;
+    el.style.top = `${m.y}px`;
+    this.shotsEl.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
   }
 
   makeShotEl(n, cls = "") {
@@ -226,7 +248,8 @@ class Game {
   defeat(m) {
     m.dead = true;
     this.resolved++;
-    this.score += Math.round(POINTS_MIN + (POINTS_MAX - POINTS_MIN) * (1 - m.t));
+    m.points = Math.round(POINTS_MIN + (POINTS_MAX - POINTS_MIN) * (1 - m.t));
+    this.score += m.points;
     this.updateHud();
   }
 
@@ -262,6 +285,7 @@ class Game {
       this.heartsEl.appendChild(span);
     }
     this.heartsEl.setAttribute("aria-label", `${this.lives} hearts left`);
+    this.scoreEl.textContent = `Score: ${this.score}`;
     this.remainingEl.textContent = `Monsters: ${this.level.monsterCount - this.resolved}`;
   }
 
