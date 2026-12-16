@@ -211,9 +211,14 @@ const levelTipArrow = document.getElementById("level-tip-arrow");
 const levelTipLabels = document.getElementById("level-tip-labels");
 const levelTipMonster = document.getElementById("level-tip-monster");
 const levelTipKeys = document.getElementById("level-tip-keys");
-const TIP_TYPE_MS = 6200;  // time on each kind of label
-const TIP_MULTI_MS = 4800; // time on each half of the multi-label example
-const TIP_GO_MS = 1000;     // time on "Go!"
+const TIP_TYPE_MS = 3200;  // time on each kind of label
+const TIP_MULTI_MS = 2800; // time on each half of the multi-label example
+const TIP_GO_MS = 700;     // time on "Go!"
+// Fixed examples for some label kinds, so every player sees the same easy-to-read ones.
+const TIP_EXAMPLES = {
+  moreThan: { type: "moreThan", min: 5, max: 5 }, // MORE THAN 5
+  lessThan: { type: "lessThan", min: 6, max: 6 }, // LESS THAN 6
+};
 let levelTipTimer = 0;
 let levelTipShownAt = 0;
 
@@ -270,7 +275,7 @@ function showLevelTip(level) {
   for (const rule of level.labelsMax > 1 ? [] : level.rules) {
     if (seen.has(rule.type)) continue;
     seen.add(rule.type);
-    const label = makeLabel(rule);
+    const label = makeLabel(TIP_EXAMPLES[rule.type] || rule);
     const place = !!label.parts; // ONES / TENS / HUNDREDS: point at and mark the answer digit
     frames.push({ ms: TIP_TYPE_MS, level: 1, caption: { text: label.prompt, parts: label.promptParts }, labels: [label], arrow: place, digit: place, glow: answersFor(label) });
   }
