@@ -9,7 +9,7 @@
 //
 // Status text for the UI is reported through LevelStore.onStatus(text, kind),
 // where kind is "ok", "busy" or "error".
-const LOCAL_KEY = "your-days-are-numbered.levels";
+const LOCAL_KEY = "your-days-are-numbered.levels"; // the app's old name; kept so levels saved before the rename still load
 
 const LevelStore = {
   _levels: [],
